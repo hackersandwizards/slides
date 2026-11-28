@@ -215,6 +215,9 @@
       ],
       "browser-test",
       "elements"
+    ],
+    "deploy": [
+      "main"
     ]
   }
 }
