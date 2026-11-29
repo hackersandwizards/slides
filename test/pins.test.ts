@@ -1,6 +1,6 @@
 import { defined } from "@hackersandwizards/scaffolding/defined";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -84,5 +84,52 @@ describe("slides-pins", () => {
     expect(err).toBe(
       "slides-pins: @hackersandwizards/brand: The brand pin in package.json must be a string so the check can verify its version. Replace the value in dependencies or devDependencies with a version string as shown in the slides README.\n",
     );
+  });
+});
+
+describe("check:pins", () => {
+  // This repository's own check:pins replaces scaffolding's pins step, so it runs that step's floor
+  // check too: a pin of ours below the version an installed package of ours pins it is red.
+  it("fails a brand pin below the one an installed admin pins", () => {
+    const dir = mkdtempSync(join(tmpdir(), "slides-check-pins-"));
+    try {
+      const pin = (name: string, version: string) =>
+        `git+https://github.com/hackersandwizards/${name}.git#v${version}`;
+      writeFileSync(
+        join(dir, "package.json"),
+        JSON.stringify({
+          name: "@hackersandwizards/slides",
+          devDependencies: {
+            "@hackersandwizards/admin": pin("admin", "1.0.0"),
+            "@hackersandwizards/brand": pin("brand", "2.15.0"),
+          },
+        }),
+      );
+      // The fixture installs an admin that pins a newer brand.
+      const admin = join(dir, "node_modules", "@hackersandwizards", "admin");
+      mkdirSync(admin, { recursive: true });
+      writeFileSync(
+        join(admin, "package.json"),
+        JSON.stringify({ dependencies: { "@hackersandwizards/brand": pin("brand", "2.40.0") } }),
+      );
+      mkdirSync(join(dir, "scripts"));
+      copyFileSync(script, join(dir, "scripts/pins.ts"));
+      spawnSync("git", ["init", "-q"], { cwd: dir });
+      const own = JSON.parse(readFileSync(join(__dirname, "../package.json"), "utf8")) as {
+        scripts: Record<string, string>;
+      };
+      const run = spawnSync("sh", ["-c", defined(own.scripts["check:pins"], "check:pins")], {
+        cwd: dir,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PATH: `${join(__dirname, "../node_modules/.bin")}:${process.env.PATH}`,
+        },
+      });
+      expect(run.status).toBe(1);
+      expect(run.stdout + run.stderr).toContain("@hackersandwizards/brand#v2.15.0");
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
 });

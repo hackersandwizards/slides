@@ -57,7 +57,7 @@
     "check": "scaffolding check",
     "test": "scaffolding test",
     "mutation": "scaffolding-mutation",
-    "check:pins": "bun scripts/pins.ts",
+    "check:pins": "check-pins && bun scripts/pins.ts",
     "check:staged": "check-staged",
     "dev": "ASTRO_DEV_BACKGROUND=1 bun --bun astro dev --root catalog",
     "catalog": "bun run dev --open /",
@@ -191,6 +191,12 @@
         "path": "test/brand-urls.test.ts",
         "text": "node_modules/@hackersandwizards/brand/",
         "reason": "input for placeBrandUrls: the url() Tailwind writes into the compiled stylesheet for an imported brand file, which the test expects it to place or refuse, not a path the test reads"
+      },
+      {
+        "check": "coupling",
+        "path": "test/pins.test.ts",
+        "text": "node_modules\", \"@hackersandwizards",
+        "reason": "the fixture admin the test writes into its own temporary consumer folder for check:pins to read, not a path into an installed package"
       },
       {
         "check": "confidential",

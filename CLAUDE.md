@@ -145,7 +145,7 @@ that bun never looks it up on the public npm registry; a consumer still pins it.
 - `bun run check` runs `scaffolding check` and prints each step. The shared static checks include
   `colours` (exceptions in `brand-colours.json`) and `copies`. Both run on every `--changed` check.
   Stylelint reads `stylelint.config.js`. The `scaffolding.check` sequence in `package.json` runs
-  `check:pins` and `retired` (`brand-retired` over `dist`) together, then `browser-test` (the tests
+  `check:pins` (scaffolding's `check-pins` floor check, then `scripts/pins.ts`) and `retired` (`brand-retired` over `dist`) together, then `browser-test` (the tests
   in `test/pages/` over the print pages, story pages and `bun run preview`), then `elements`
   (`brand-elements` over the print pages, with `brand-elements.json`). The pre-push
   hook runs it with `--changed`; the hooks are scaffolding's skeleton, listed in
