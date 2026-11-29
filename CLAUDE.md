@@ -175,7 +175,7 @@ that bun never looks it up on the public npm registry; a consumer still pins it.
    and push `main` (`git push origin main`). Only once that push has landed, tag `v<version>` to
    match and push the tag (`git tag v<version> && git push origin v<version>`): a tag pushed with a
    rejected `main` points at a commit `main` never holds.
-2. Raise each consumer's pin through the `pins` mode of `dependency-updates`, which runs its gate.
+2. After the tag, run `bun run raise-all`: it raises every consumer checkout on the machine, and an agent opens only a consumer it reports red. A change of devDependencies alone ships nothing and is no release.
    The regression decks are this repo's `specimen/slide-catalog.ts`, which talks shows, and
    trainer-hub's `slide-master`; a new slide type or variant lands in the specimen deck first.
 
