@@ -65,4 +65,4 @@ fonts; LibreOffice 7.4 ignored them and substituted, and the parts are not yet p
 so installing both fonts stays the sure way to the h&w look.
 It shows a client's deck in the h&w design only; a deck on a client's template needs that
 consumer's own exporter. The PowerPoint parser pulls in `image-size`, whose old version carries
-advisories, so a consumer adds `"overrides": { "image-size": "2.1.0" }` as this package does.
+advisories, so a consumer adds `"overrides": { "image-size": "2.2.0" }` as this package does.
