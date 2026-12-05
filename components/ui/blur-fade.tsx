@@ -22,11 +22,14 @@ const VISIBLE_VARIANT = {
   transitionEnd: { filter: "none" },
 };
 
+// Motion 15 raises a numeric initial opacity of 0 to 0.001 for paint metrics.
+const HIDDEN_STYLE = { opacity: "0", filter: "blur(6px)" };
+
 const FADE_VARIANTS: Record<FadeDirection, Variants> = {
-  up: { hidden: { y: OFFSET, opacity: 0, filter: "blur(6px)" }, visible: VISIBLE_VARIANT },
-  down: { hidden: { y: -OFFSET, opacity: 0, filter: "blur(6px)" }, visible: VISIBLE_VARIANT },
-  left: { hidden: { x: OFFSET, opacity: 0, filter: "blur(6px)" }, visible: VISIBLE_VARIANT },
-  right: { hidden: { x: -OFFSET, opacity: 0, filter: "blur(6px)" }, visible: VISIBLE_VARIANT },
+  up: { hidden: { ...HIDDEN_STYLE, y: OFFSET }, visible: VISIBLE_VARIANT },
+  down: { hidden: { ...HIDDEN_STYLE, y: -OFFSET }, visible: VISIBLE_VARIANT },
+  left: { hidden: { ...HIDDEN_STYLE, x: OFFSET }, visible: VISIBLE_VARIANT },
+  right: { hidden: { ...HIDDEN_STYLE, x: -OFFSET }, visible: VISIBLE_VARIANT },
 };
 
 function variantsForDirection(direction: FadeDirection): Variants {

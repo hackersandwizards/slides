@@ -1,6 +1,6 @@
 {
   "name": "@hackersandwizards/slides",
-  "version": "3.16.1",
+  "version": "3.16.2",
   "private": true,
   "description": "The hackers&wizards slide engine: slide components, deck types, the slide stylesheet and the PDF renderer, shared by talks, trainer-hub and hycle-private.",
   "license": "SEE LICENSE IN LICENSE",
@@ -72,10 +72,10 @@
     "fonteditor-core": "^2.6.3",
     "jszip": "^3.10.1",
     "lucide-react": "^1.66.0",
-    "motion": "^14.9.0",
+    "motion": "^14.9.0 || ^15.0.0",
     "pptxgenjs": "^4.0.1",
     "prettier": "^3.9.10",
-    "puppeteer": "^25.16.0",
+    "puppeteer": "^25.16.0 || ^26.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "^3.10.1",
@@ -109,8 +109,8 @@
     }
   },
   "overrides": {
-    "minimatch": "11.0.9",
-    "image-size": "2.2.0",
+    "minimatch": "11.0.10",
+    "image-size": "2.3.0",
     "katex": "0.19.1",
     "qs": "6.17.1"
   },
@@ -138,7 +138,7 @@
     "jsdom": "31.0.1",
     "jszip": "3.10.2",
     "lucide-react": "1.87.0",
-    "motion": "14.14.0",
+    "motion": "15.0.1",
     "pptxgenjs": "4.0.1",
     "prettier": "3.10.2",
     "prettier-plugin-tailwindcss": "0.8.1",
