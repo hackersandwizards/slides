@@ -117,8 +117,8 @@
   "devDependencies": {
     "@astrojs/react": "7.1.9",
     "@hackersandwizards/admin": "git+https://github.com/hackersandwizards/admin.git#v1.44.0",
-    "@hackersandwizards/brand": "git+https://github.com/hackersandwizards/brand.git#v2.33.0",
-    "@hackersandwizards/scaffolding": "git+https://github.com/hackersandwizards/scaffolding.git#v5.54.13",
+    "@hackersandwizards/brand": "git+https://github.com/hackersandwizards/brand.git#v2.33.1",
+    "@hackersandwizards/scaffolding": "git+https://github.com/hackersandwizards/scaffolding.git#v5.54.15",
     "@tailwindcss/node": "4.3.5",
     "@tailwindcss/oxide": "4.3.5",
     "@tailwindcss/vite": "4.3.5",
