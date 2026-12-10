@@ -7,7 +7,7 @@ history, removed there on 06.11.: `git log --all -- '*2026-10-30-repo-coupling.m
 
 This repo is public on GitHub (`github.com/hackersandwizards/slides`). Consumers install it as a Git dependency pinned to a tag,
 `git+https://github.com/hackersandwizards/slides.git#v<version>`, which needs no GitHub access. `"private": true` stays:
-nothing is ever published. A release is a tag `v<version>` matching `package.json`. Nothing here
+nothing is ever published. A release is a lightweight tag `v<version>` (`git tag`, never `-a`) matching `package.json`. Nothing here
 writes into another repo.
 
 **Anyone can read this whole repo, its history included.** Nothing goes in that the public may
