@@ -65,7 +65,7 @@ term, personal data or secret. Decks live in the consumers, except the fictional
   consumer's `check-coupling` lets them through.
 - `scripts/render-pdf.ts`: prints a deck's print route to a PDF; each consumer's `export-pdf.ts`
   resolves deck, URL and file name and calls it.
-- `scripts/pins.ts`, `density.ts`, `usage.ts` and `render-pptx.ts`: the four commands in `bin`,
+- `scripts/pins.ts`, `density.ts`, `usage.ts`, `render-pptx.ts` and `render-pptx-preview.sh`: the commands in `bin`,
   whose behaviour `docs/commands.md` owns. `slides-density --site` serves through
   `scripts/serve-dir.ts`, which the page tests use too; the engine's own regression decks are
   covered where talks runs it over the specimen deck. `slides-usage` counts per anchor of
@@ -78,6 +78,9 @@ term, personal data or secret. Decks live in the consumers, except the fictional
   `scripts/pptx/overflow.ts` finds text past its box, which `--strict` fails on.
   `scripts/pptx/embed-fonts.ts` embeds the faces under `--embed-fonts`.
   Its lengths and sizes are measured off the print route at 1920x1080.
+  `scripts/render-pptx-preview.sh` runs `slides-render-pptx` through offline LibreOffice Impress
+  on Linux or PowerPoint on macOS (ask before opening it), and `render-pptx-sheet.py` assembles
+  the PNG contact sheets.
 - `specimen/`: `slide-catalog.ts` assembles the specimen deck from `slides/`, every slide type and
   variant with fictional content. `images.ts` imports the images in `specimen/slide-catalog/` as
   `?url` like brand's logos, so a consumer's bundler serves them and `specimenImages` names them.
@@ -128,11 +131,11 @@ catalog specifier in that file by checking the suffix length and characters.
 
 `exports` in `package.json` is the whole public surface: every component, the `lib/` modules a
 consumer imports (the other modules stay internal), `types/slide`, the three stylesheets (`slides.css`, `sources.css`, and `tokens.css`, for a consumer's design-system page, which none imports yet), `scripts/render-pdf`, the specimen deck and its
-images, the catalog's `SlideFrame.astro`, and the `slides-density`, `slides-pins`, `slides-usage` and `slides-pptx` commands in `bin`. Moving or renaming one of them, or adding one, is
+images, the catalog's `SlideFrame.astro`, and the commands listed in `bin`. Moving or renaming one of them, or adding one, is
 a release. Consumers import by those names, `@hackersandwizards/slides/types/slide`, and ship the source: Astro lists
 the package in `vite.ssr.noExternal`, each vitest config in
-`server.deps.inline`. React, motion, lucide-react, recharts, shiki, Tailwind and the brand package
-are peer dependencies, so each consumer holds one copy of each. `pptxgenjs` and `jszip`, which only
+`server.deps.inline`. React, react-dom, motion, lucide-react, recharts, shiki and Tailwind
+are optional peers: sites pin them explicitly, and CLI-only consumers need not install them. `pptxgenjs` and `jszip`, which only
 `slides-pptx` imports, are optional peers like `puppeteer`: a consumer installs them to run it,
 and `fonteditor-core` too for `--embed-fonts`.
 `prettier`, which `lib/deck-edit-server` formats an edited deck with, is optional too, as is

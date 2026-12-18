@@ -1,6 +1,6 @@
 {
   "name": "@hackersandwizards/slides",
-  "version": "3.16.2",
+  "version": "3.17.0",
   "private": true,
   "description": "The hackers&wizards slide engine: slide components, deck types, the slide stylesheet and the PDF renderer, shared by talks, trainer-hub and hycle-private.",
   "license": "SEE LICENSE IN LICENSE",
@@ -14,7 +14,8 @@
     "slides-density": "scripts/density.ts",
     "slides-pins": "scripts/pins.ts",
     "slides-usage": "scripts/usage.ts",
-    "slides-pptx": "scripts/render-pptx.ts"
+    "slides-pptx": "scripts/render-pptx.ts",
+    "slides-render-pptx": "scripts/render-pptx-preview.sh"
   },
   "exports": {
     "./components/*": "./components/*.tsx",
@@ -47,6 +48,8 @@
     "scripts/pins.ts",
     "scripts/usage.ts",
     "scripts/render-pptx.ts",
+    "scripts/render-pptx-preview.sh",
+    "scripts/render-pptx-sheet.py",
     "scripts/pptx",
     "specimen",
     "catalog/SlideFrame.astro",
@@ -105,6 +108,27 @@
       "optional": true
     },
     "fonteditor-core": {
+      "optional": true
+    },
+    "lucide-react": {
+      "optional": true
+    },
+    "motion": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "recharts": {
+      "optional": true
+    },
+    "shiki": {
+      "optional": true
+    },
+    "tailwindcss": {
       "optional": true
     }
   },

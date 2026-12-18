@@ -1,7 +1,6 @@
 # Commands
 
-The four commands in `bin`. `slides-pins` takes no arguments; the other three print theirs with
-`--help`.
+The commands in `bin`. `slides-pins` takes no arguments; the others print theirs with `--help`.
 
 ## slides-pins
 
@@ -66,3 +65,22 @@ so installing both fonts stays the sure way to the h&w look.
 It shows a client's deck in the h&w design only; a deck on a client's template needs that
 consumer's own exporter. The PowerPoint parser pulls in `image-size`, whose old version carries
 advisories, so a consumer adds `"overrides": { "image-size": "2.2.0" }` as this package does.
+
+## slides-render-pptx
+
+```sh
+bun run slides-render-pptx ./deck.pptx
+```
+
+This command leaves the input alone. It writes `deck.pdf` beside the input and 60 dpi page PNGs
+and numbered 2x2 contact sheets to `node_modules/.cache/decks/deck/` under the current Git root
+(or the current directory outside Git). Both paths are printed. If conversion produces no PDF,
+the previous PDF stays in place. Decks with the same base name share a preview cache directory.
+
+Install Poppler (`pdftoppm`) and `uv` (which runs Python with Pillow). On Linux, install `bwrap`
+and LibreOffice Impress (`/usr/bin/soffice`); conversion runs offline in a sandbox with a clean
+profile and read-only access to the deck and installed fonts. On macOS, ask before running this
+command: it opens Microsoft PowerPoint and exports from a temporary copy beside the deck.
+
+The command needs no UI peers. If Bun resolves `@hackersandwizards/brand` from the output root,
+slide numbers use its red token; otherwise they use Pillow's named red.
