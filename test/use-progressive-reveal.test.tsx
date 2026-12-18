@@ -354,21 +354,15 @@ describe("on a phone", () => {
   });
 
   it("shows the whole slide on a narrow viewport and resumes stepping when it widens", () => {
-    const media = new EventTarget();
-    const query = {
-      ...window.matchMedia("(max-width: 48rem)"),
-      matches: false,
-      addEventListener: media.addEventListener.bind(media),
-      removeEventListener: media.removeEventListener.bind(media),
-      dispatchEvent: media.dispatchEvent.bind(media),
-    };
+    const query = window.matchMedia("(max-width: 48rem)");
+    const narrow = vi.spyOn(query, "matches", "get").mockReturnValue(false);
     vi.spyOn(window, "matchMedia").mockReturnValue(query);
     const { result } = renderHook(() => {
       const slide = useProgressiveReveal({ totalSteps: 3 });
       return { ...slide, pending: usePendingReveal(), undoable: usePendingReveal("behind") };
     });
     const resize = (matches: boolean) => {
-      query.matches = matches;
+      narrow.mockReturnValue(matches);
       act(() => {
         query.dispatchEvent(new Event("change"));
       });

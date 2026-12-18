@@ -1,0 +1,14 @@
+diff --git a/lib/api.js b/lib/api.js
+index d366771723945127623ebdc55125f78aec0378fe..44177212874ce3322813df8170e85d77daa703b0 100644
+--- a/lib/api.js
++++ b/lib/api.js
+@@ -9,7 +9,8 @@ const whatwgURL = require("whatwg-url");
+ const { legacyHookDecode } = require("@exodus/bytes/encoding.js");
+ const { URL } = require("whatwg-url");
+ const { MIMEType } = require("whatwg-mimetype");
+-const { getGlobalDispatcher, interceptors: undiciInterceptors } = require("undici");
++// Bun's built-in undici lacks interceptors.decompress. Load jsdom's npm dependency.
++const { getGlobalDispatcher, interceptors: undiciInterceptors } = require("undici/index.js");
+ const webidl2js = require("./generated/idl/webidl2js-api.js");
+ const VirtualConsole = require("./jsdom/virtual-console.js");
+ const { createWindow } = require("./jsdom/browser/Window.js");

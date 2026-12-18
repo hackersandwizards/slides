@@ -15,19 +15,6 @@ class NoopObserver {
 vi.stubGlobal("ResizeObserver", NoopObserver);
 vi.stubGlobal("IntersectionObserver", NoopObserver);
 
-if (!window.matchMedia) {
-  window.matchMedia = ((query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    dispatchEvent: () => false,
-  })) as typeof window.matchMedia;
-}
-
 window.scrollTo = () => {};
 
 // jsdom has no modal <dialog>: open it as the browser would, without the top layer.
