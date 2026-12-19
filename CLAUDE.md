@@ -59,6 +59,7 @@ that bun never looks it up on the public npm registry; a consumer still pins it.
   width, and at 1280, with `dist/` served at `--site-at /slides`, since the pages load their assets
   from that base.
 - `bun run scaffolding fix` runs `eslint --fix`, then `prettier --write`.
+- On macOS, ask before running `slides-render-pptx`: it opens PowerPoint.
 - One test file: `bun run test <file>`.
 - `bun run mutation` runs Stryker with a 15-minute cap. `stryker.config.mjs` selects the code,
   including the pure functions tested by the property suite. `vitest.mutation.config.ts` selects
