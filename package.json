@@ -140,7 +140,7 @@
     "qs": "6.17.2"
   },
   "devDependencies": {
-    "@astrojs/react": "7.1.10",
+    "@astrojs/react": "7.1.11",
     "@hackersandwizards/admin": "git+https://github.com/hackersandwizards/admin.git#v1.44.1",
     "@hackersandwizards/brand": "git+https://github.com/hackersandwizards/brand.git#v2.33.5",
     "@hackersandwizards/scaffolding": "git+https://github.com/hackersandwizards/scaffolding.git#v5.60.1",
@@ -154,7 +154,7 @@
     "@types/react-dom": "19.3.0",
     "@typescript/native": "npm:typescript@7.1.2",
     "@vitejs/plugin-react": "6.3.1",
-    "astro": "7.5.2",
+    "astro": "7.5.3",
     "astrobook": "0.13.3",
     "eslint": "10.17.0",
     "eslint-plugin-astro": "3.2.3",
