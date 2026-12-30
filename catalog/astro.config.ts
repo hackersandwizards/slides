@@ -1,12 +1,12 @@
 import { cpSync, createReadStream, readdirSync, readFileSync, statSync } from "node:fs";
-import { extname, join } from "node:path";
+import { extname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@astrojs/react";
 import tailwindcss from "@tailwindcss/vite";
 import { catalog } from "@hackersandwizards/scaffolding/catalog";
 import type { AstroIntegration } from "astro";
 import { defineConfig } from "astro/config";
-import { brandFile, brandNames, findBrandFile, selfContained } from "./brand-urls";
+import { brandFile, brandNames, findBrandFile, selfContained, siblingImports } from "./brand-urls";
 import { readUsage } from "./usage";
 
 const BASE = "/slides";
@@ -35,10 +35,16 @@ const files: AstroIntegration = {
       const linked = readdirSync(pages, { recursive: true, encoding: "utf8" })
         .filter((page) => /\.(html|css)$/.test(page))
         .flatMap((page) => brandNames(readFileSync(join(pages, page), "utf8")));
-      for (const name of new Set(linked)) {
+      const names = new Set(linked);
+      for (const name of names) {
         const file = brandFile(name);
-        if (name.endsWith(".css") && !selfContained(readFileSync(file, "utf8")))
-          throw new Error(`${name} links further files, which the build does not copy`);
+        if (name.endsWith(".css")) {
+          const css = readFileSync(file, "utf8");
+          if (!selfContained(css))
+            throw new Error(`${name} links further files, which the build does not copy`);
+          for (const sibling of siblingImports(css))
+            names.add(posix.join(posix.dirname(name), sibling));
+        }
         cpSync(file, join(dist, "brand", name));
       }
     },

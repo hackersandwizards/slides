@@ -76,8 +76,16 @@ export const placeBrandUrls = (css: string, href: string) =>
     return `url("${href}/${name}")`;
   });
 
+const siblingImport = /@import "\.\/([\w-]+\.css)";/g;
+
+/** The stylesheets a brand file imports from its own folder, which are copied beside it. */
+export const siblingImports = (css: string) =>
+  [...css.matchAll(siblingImport)].map(([, name]) => name);
+
+/** Whether a stylesheet needs no file but its siblings. */
 export const selfContained = (css: string) =>
-  !/@import/i.test(css) && [...css.matchAll(urlToken)].every(([, , url]) => inline(url));
+  !/@import/i.test(css.replace(siblingImport, "")) &&
+  [...css.matchAll(urlToken)].every(([, , url]) => inline(url));
 
 /** The export names a built page links through `brandHref`. */
 export const brandNames = (page: string) =>

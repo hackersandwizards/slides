@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { brandNames, findBrandFile, placeBrandUrls, selfContained } from "../catalog/brand-urls";
+import {
+  brandNames,
+  findBrandFile,
+  placeBrandUrls,
+  selfContained,
+  siblingImports,
+} from "../catalog/brand-urls";
 
 const font = "../node_modules/@hackersandwizards/brand/tokens/fonts/inter.woff2";
 const placed = 'url("../x/fonts/inter.woff2")';
@@ -57,13 +63,20 @@ describe("placeBrandUrls", () => {
 
 describe("selfContained", () => {
   it.each([
-    '@import "./select.css";',
+    '@import "../tokens/select.css";',
+    '@import "./select.css" layer(components);',
     '@IMPORT url("a.css");',
     `a{b:url("${font}")}`,
     "a{b:url(fonts/x.woff2)}",
     "a{b:URL('fonts/x.woff2')}",
     "a{b:url(\n  fonts/x.woff2\n)}",
   ])("refuses %s", (css) => expect(selfContained(css)).toBe(false));
+
+  it("allows a stylesheet of the same folder, which it names", () => {
+    const css = '@import "./highlight.css";\n@import "./tick.css";\na{b:c}';
+    expect(selfContained(css)).toBe(true);
+    expect(siblingImports(css)).toEqual(["highlight.css", "tick.css"]);
+  });
 });
 
 describe("brandNames", () => {
