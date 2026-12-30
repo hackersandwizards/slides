@@ -65,9 +65,10 @@ const narration: Narration = {
 };
 
 const film = async (from: number, to: number) => {
+  await using browsers = new AsyncDisposableStack();
   const frames: string[] = [];
   await record(
-    () => launch(owned),
+    () => launch(browsers),
     { url, narration, format: "4:5", from, to },
     async (image) => {
       frames.push(Buffer.from(image).toString("base64"));
@@ -96,6 +97,7 @@ it(
   async () => {
     const page = await openStage(browser, url, "4:5");
     const marks: string[] = [];
+    const missing: string[] = [];
     for (const slide of [0, 25, 39, 95]) {
       const { deck } = await stageSlide(page, url, { slide, format: "4:5", revealed: true });
       const drawn = await deck.evaluate(() =>
@@ -105,8 +107,17 @@ it(
           .map((img) => img.className.split(" ")[0]),
       );
       marks.push(drawn.join());
+      missing.push(
+        ...(await deck.evaluate(() =>
+          [...document.images]
+            .filter((img) => img.checkVisibility())
+            .filter((img) => img.naturalWidth === 0)
+            .map((img) => img.src),
+        )),
+      );
     }
     expect(marks).toEqual(["hw-wordmark", "hw-wordmark", "hw-wordmark", "hw-wordmark-night"]);
+    expect(missing).toEqual([]);
     await page.close();
   },
   limit(60_000),
@@ -154,7 +165,8 @@ it(
     await printCarousel(browser, url, { slides: narration.slides, out });
     const pages = readFileSync(out, "latin1").match(/\/MediaBox \[0 0 810 101[23](\.\d+)?\]/g);
     expect(pages).toHaveLength(2);
-    const { stdout } = spawnSync("pdftotext", ["-raw", out, "-"], { encoding: "utf8" });
+    const { status, stdout } = spawnSync("pdftotext", ["-raw", out, "-"], { encoding: "utf8" });
+    expect(status, "Install Poppler, which brings pdftotext.").toBe(0);
     const [first, second] = stdout.split("\f").map((text) => text.replace(/\s+/g, " "));
     expect(first).toMatch(/Said at 0 Said at 0.3 .*Said at 1.2.*Intake.*Ship/);
     expect(second).toMatch(/Deeper At rest.*operational tactics/);
@@ -224,15 +236,18 @@ describe("a slides-video that does not finish", () => {
     "stops at once and leaves the last clip when ffmpeg fails",
     async () => {
       // A page that never answers: only the end of ffmpeg can end the command.
+      await using server = new AsyncDisposableStack();
       const silent = createServer(() => undefined).listen(0, "127.0.0.1");
+      server.defer(() => {
+        silent.close();
+        silent.closeAllConnections();
+      });
       await once(silent, "listening");
       const { port } = silent.address() as AddressInfo;
       const { run, ended } = start(`http://127.0.0.1:${port}/`, true);
       let said = "";
       run.stderr?.on("data", (data: Buffer) => (said += data.toString()));
       expect(await ended).toEqual([1, null]);
-      silent.closeAllConnections();
-      silent.close();
       expect(said).toContain("ffmpeg failed (3)");
       expectOldClip();
     },

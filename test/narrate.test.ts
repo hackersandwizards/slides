@@ -43,7 +43,8 @@ if (clips.some(({ text }) => text === "Hang.")) {
   await Bun.sleep(60_000);
 }
 for (const { text, out } of clips) await Bun.write(out, new Uint8Array(4800 * text.length));
-await Bun.write("speaker-env.json", JSON.stringify(process.env));
+const { UV_CACHE_DIR, UV_PYTHON_INSTALL_DIR, TMPDIR } = process.env;
+await Bun.write("speaker-env.json", JSON.stringify({ UV_CACHE_DIR, UV_PYTHON_INSTALL_DIR, TMPDIR }));
 await Bun.write("spoken.json", JSON.stringify(clips.map((clip) => clip.text)));`,
 );
 // Broken half way through its file, as by a full disk.
