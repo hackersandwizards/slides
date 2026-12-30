@@ -96,33 +96,27 @@ const specifier = (source: string, l: Literal) =>
 const discriminator = (source: string, l: Literal) =>
   /\b(?:type|variant|layout)\s*:\s*$/.test(source.slice(Math.max(0, l.start - 20), l.start));
 
-/** The narration's literals, a slide's `chapter` and the sentences of its `say`: no slide draws
- *  them, and a chapter often repeats its slide's headline. */
-function narrated(source: string, all: Literal[]): Set<Literal> {
-  const found = new Set<Literal>();
-  let saying = false;
-  let end = 0;
-  for (const l of all) {
-    const between = source.slice(end, l.start);
-    saying = /\bsay\s*:\s*\[[^\]]*$/.test(between) || (saying && !between.includes("]"));
-    if (saying || /\bchapter\s*:\s*$/.test(between)) found.add(l);
-    end = l.end;
-  }
-  return found;
-}
-
 /** The literals an edit may land on: every plain one but a module specifier, a discriminator and
  *  the narration's. */
-function editable(source: string): Literal[] {
-  const all = literals(source);
-  const unseen = narrated(source, all);
-  return all.filter((l) => !specifier(source, l) && !discriminator(source, l) && !unseen.has(l));
-}
+const editable = (source: string): Literal[] =>
+  scan(source)
+    .filter(({ narrated }) => !narrated)
+    .map(({ literal }) => literal)
+    .filter((l) => !specifier(source, l) && !discriminator(source, l));
 
-/** Every plain string literal in a TypeScript source, comments skipped. Templates with substitutions
- *  or out-of-range Unicode escapes are left out. Regex literals are not recognised. */
-export function literals(source: string): Literal[] {
-  const found: Literal[] = [];
+/** Whether the code before a literal makes it the narration's: a slide's `chapter`, a sentence of
+ *  its `say` or a word of the deck's `pronunciations`. No slide draws them, and a chapter often
+ *  repeats its slide's headline. */
+const NARRATED = /\b(?:chapter:|say:\[[^\]]*|pronunciations:\{[^}]*)$/;
+
+/** Every plain string literal in a TypeScript source, comments skipped, and whether it is the
+ *  narration's. Templates with substitutions or out-of-range Unicode escapes are left out. Regex
+ *  literals are not recognised. */
+function scan(source: string): { literal: Literal; narrated: boolean }[] {
+  const found: { literal: Literal; narrated: boolean }[] = [];
+  // The code since the last closing bracket, without its spaces; a string stands there as its
+  // text where that is a name, so a quoted property reads like a bare one.
+  let code = "";
   let i = 0;
   while (i < source.length) {
     const c = source[i];
@@ -130,12 +124,20 @@ export function literals(source: string): Literal[] {
     if (skipped !== i) i = skipped;
     else if (c === "'" || c === '"' || c === "`") {
       const { quote, end, value, plain } = readLiteral(source, i);
-      if (plain) found.push({ start: i, end, quote, value });
+      if (plain)
+        found.push({ literal: { start: i, end, quote, value }, narrated: NARRATED.test(code) });
+      code += /^\w+$/.test(value) ? value : "_";
       i = end;
-    } else i++;
+    } else {
+      code = c === "]" || c === "}" ? "" : code + c.trim();
+      i++;
+    }
   }
   return found;
 }
+
+/** Every plain string literal in a TypeScript source, as `scan` finds them. */
+export const literals = (source: string): Literal[] => scan(source).map(({ literal }) => literal);
 
 const squash = (s: string) => s.replace(/\s+/g, "");
 /** Typographic quote marks a component draws around a quote, outside its string. */

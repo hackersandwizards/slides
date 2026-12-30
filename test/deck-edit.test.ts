@@ -57,6 +57,19 @@ describe("resolve", () => {
     });
   });
 
+  it.each([
+    ["a comment that mentions a field", `/* say: [ */ const s = { headline: "Now" }`],
+    ["quoted fields", `const s = { "chapter": "Now", "say": ["Now"], headline: "Now" }`],
+    ["a comment inside a field", `const s = { say: [ // ]\n "Now"], headline: "Now" }`],
+    ["pronunciations", `const d = { pronunciations: { "Now": "Now", x: "Now" }, name: "Now" }`],
+    ["a bracket in a sentence", `const s = { say: ["a ] b", "Now"], headline: "Now" }`],
+  ])("still finds the slide's own text beside %s", (_, source) => {
+    const last = source.lastIndexOf('"Now"');
+    expect(replace(source, "Now", "Later")).toEqual({
+      source: `${source.slice(0, last)}"Later"${source.slice(last + 5)}`,
+    });
+  });
+
   // F17: a wrapper of a title and its subtitle showed the deck's name, which the click then
   // rewrote; an engine label equal to a `type` rewrote the slide's type.
   it("passes over a wrapper of two strings and never lands on a discriminator", () => {
