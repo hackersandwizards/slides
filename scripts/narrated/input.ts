@@ -41,13 +41,15 @@ function parseDeck(json: unknown): Presentation {
 /** What makes a slide's cues impossible to play, if anything does. */
 function cueProblem(cues: unknown, slide: { start: number; end: number }): string | undefined {
   if (!Array.isArray(cues) || !cues.length) return "has no cues";
+  // Every time is rounded to the millisecond on its own, so a sum may pass the next one by that.
+  const rounding = 0.001;
   let earliest = slide.start;
   for (const cue of cues as unknown[]) {
     if (!isObject(cue) || !isText(cue.text) || !isTime(cue.at) || !isTime(cue.dur))
       return "has a cue without its text, at and dur";
-    if (cue.at < earliest || cue.at + cue.dur > slide.end + 0.001)
+    if (cue.at < earliest - rounding || cue.at + cue.dur > slide.end + rounding)
       return "has cues out of its time";
-    earliest = cue.at;
+    earliest = cue.at + cue.dur;
   }
 }
 
@@ -56,8 +58,8 @@ function slideProblem(slide: unknown, before: { slide: number; end: number }): s
     return "is no narrated slide";
   const { slide: index, start, end } = slide;
   if (Number(index) <= before.slide) return "is not after the one before it in the deck";
-  if (!isTime(start) || !isTime(end) || start < before.end || end <= start)
-    return "does not start and end after the one before it";
+  if (!isTime(start) || !isTime(end) || start !== before.end || end <= start)
+    return "does not start where the one before it ends, or has no length";
   return cueProblem(slide.cues, { start, end });
 }
 
@@ -73,7 +75,8 @@ function parseNarration(json: unknown): Narration {
     if (wrong) throw new Error(`slides[${i}] ${wrong}. ${again}`);
     before = slide as typeof before;
   });
-  if (before.end > json.duration) throw new Error(`The slides outlast the duration. ${again}`);
+  if (before.end !== json.duration)
+    throw new Error(`The slides do not end with the audio. ${again}`);
   return json as unknown as Narration;
 }
 

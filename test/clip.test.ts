@@ -29,12 +29,15 @@ writeFileSync(join(dir, "narration.m4a"), "");
 
 const PAGE = "http://127.0.0.1:4321/deck/0";
 /** The job for a command line over a narration file; `out` and `options` follow it. */
-const job = (line: string, held: object = narration, page = PAGE) => {
+const job = (line: string | string[], held: object = narration, page = PAGE) => {
   const file = join(dir, "narration.json");
   writeFileSync(file, JSON.stringify(held));
-  return readJob([page, file, ...line.split(" ")], "Usage: slides-video");
+  return readJob(
+    [page, file, ...(typeof line === "string" ? line.split(" ") : line)],
+    "Usage: slides-video",
+  );
 };
-const pages = (line: string, held?: object) => {
+const pages = (line: string | string[], held?: object) => {
   const read = job(line, held);
   return "slides" in read ? read.slides.map((s) => s.slide) : [];
 };
@@ -49,6 +52,13 @@ describe("the part of a narration a clip shows, in frames", () => {
     ["a.mp4 --from 99.9 --to 100.4", { from: 2997, to: 3000 }],
   ])("%s", (line, span) => {
     expect(job(line)).toMatchObject(span);
+  });
+
+  it.each([
+    ["a.mp4", "16:9"],
+    ["a.mp4 --format 4:5", "4:5"],
+  ])("films %s at %s", (line, format) => {
+    expect(job(line)).toMatchObject({ format });
   });
 
   it("finds a chapter by its title, in any case", () => {
@@ -80,6 +90,10 @@ describe("the part of a narration a clip shows, in frames", () => {
 
   it.each([
     ["a.pdf --slides 10,05", [9, 4]],
+    [
+      ["a.pdf", "--slides", "10, 5"],
+      [9, 4],
+    ],
     ["a.pdf --chapter 2", [4, 5]],
   ])("takes the carousel's slides of %s", (line, slides) => {
     expect(pages(line)).toEqual(slides);
@@ -116,7 +130,15 @@ describe("the files a clip is made from", () => {
       "without its text",
     ],
     ["a late cue", { slides: [{ ...first, cues: [{ at: 25, dur: 1, text: "x" }] }] }, "out of its"],
-    ["a short audio", { duration: 50 }, "outlast the duration"],
+    ["a late first slide", { slides: [second] }, "slides[0] does not start"],
+    ["a gap", { slides: [first, { ...second, start: 21 }] }, "slides[1] does not start"],
+    ["a longer audio", { duration: 101 }, "do not end with the audio"],
+    ["a shorter audio", { duration: 50 }, "do not end with the audio"],
+    [
+      "overlapping cues",
+      { slides: [{ ...first, cues: [0, 0.5].map((at) => ({ at, dur: 1, text: "x" })) }] },
+      "out of its",
+    ],
   ])("refuses a narration with %s", (_, fields, message) => {
     expect(() => job("a.mp4", { ...narration, ...fields })).toThrow(message);
   });
