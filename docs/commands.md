@@ -55,7 +55,7 @@ about as long as the audio runs, measured on 32 processor threads and no graphic
 Install `uv`, which runs Python with the versions `scripts/narrate-speak.py.lock` pins, and `ffmpeg`.
 The first run fetches the model (354 MB) by checksum, and `uv` its packages (314 MB). They, the clips
 and everything else a run writes on the way stay in `node_modules/.cache/slides-narrate/` under the
-Git root, whose path may be 86 characters long: espeak-ng reads no longer path than 159.
+Git root, whose path may be 86 bytes long in UTF-8: espeak-ng reads no longer path than 159.
 
 Licences, as we read them: the model's weights are under Apache 2.0 and `kokoro-onnx` under MIT. It turns text into
 phonemes with `phonemizer` and espeak-ng, both GPL 3: this package contains neither, `uv` fetches them
@@ -95,8 +95,10 @@ recording takes longer, since every frame of it is sought. The command cannot se
 changed since it was spoken: run `slides-narrate` before it, which speaks only what changed.
 
 Both commands check their input first and name what is wrong in it. They write beside the last output
-and replace it only once the new one is whole, so one that fails or is interrupted leaves it as it
-was. The recorder holds the pictures of eight slides at most.
+and replace each file only once the new ones are whole, so one that fails or is interrupted before
+that leaves the last output as it was. `slides-narrate` renames its three files one after the other:
+a failure in that moment can leave new ones beside old ones, and running the command again repairs
+it. The recorder holds the pictures of eight slides at most.
 
 It needs `ffmpeg`, and `puppeteer` in the consumer with its `chrome-headless-shell`.
 
