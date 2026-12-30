@@ -41,7 +41,7 @@ function encodeAudio(owned: Owned, { duration, out }: { duration: number; out: s
   return startFfmpeg(owned, [...input, ...loud, ...audio, "-t", String(duration), out]);
 }
 
-async function run(args: string[], owned: Owned): Promise<string> {
+async function narrate(args: string[], owned: Owned): Promise<string> {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
@@ -74,4 +74,4 @@ async function run(args: string[], owned: Owned): Promise<string> {
   return `Wrote ${out}: ${slides.length} slides, ${sentences.length} sentences (${spoken} spoken now), ${duration.toFixed(1)} s`;
 }
 
-if (import.meta.main) await runCommand("slides-narrate", USAGE, run);
+if (import.meta.main) await runCommand("slides-narrate", USAGE, narrate);

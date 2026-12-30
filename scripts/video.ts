@@ -63,7 +63,7 @@ async function makeVideo(owned: Owned, job: VideoJob, out: string): Promise<void
   await encoder.done();
 }
 
-async function run(args: string[], owned: Owned): Promise<string> {
+async function film(args: string[], owned: Owned): Promise<string> {
   const job = readJob(args, USAGE);
   await publish(owned, [job.out], async ([part]) =>
     "audio" in job
@@ -75,4 +75,4 @@ async function run(args: string[], owned: Owned): Promise<string> {
   return `Wrote ${job.out}: ${made}`;
 }
 
-if (import.meta.main) await runCommand("slides-video", USAGE, run);
+if (import.meta.main) await runCommand("slides-video", USAGE, film);
