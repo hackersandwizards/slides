@@ -31,7 +31,7 @@ function problem(deck: Presentation, voice: string): string | undefined {
     return `The deck "${deck.name}" holds nothing to speak. Give its slides say: ["One sentence per entry."].`;
 }
 
-async function encode(
+async function encodeAudio(
   { pcm, duration }: { pcm: Buffer; duration: number },
   out: string,
 ): Promise<void> {
@@ -54,7 +54,7 @@ async function narrate(deck: Presentation, out: string, voice: string): Promise<
   const { slides, duration, pcm } = layTimeline(script, clips);
   const narration: Narration = { audio: AUDIO, duration, voice, slides };
   mkdirSync(out, { recursive: true });
-  await encode({ pcm, duration }, join(out, AUDIO));
+  await encodeAudio({ pcm, duration }, join(out, AUDIO));
   writeFileSync(join(out, "narration.vtt"), narrationVtt(narration));
   writeFileSync(join(out, "narration.json"), `${JSON.stringify(narration, null, 2)}\n`);
   console.log(

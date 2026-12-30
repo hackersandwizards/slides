@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { createRequire } from "node:module";
 import type { Browser, Frame, Page } from "puppeteer";
 import { type Format, FRAME_SIZE, addFrame, openSheet } from "./frame";
 
@@ -16,7 +16,8 @@ declare global {
   }
 }
 
-const CLOCK = readFileSync(join(import.meta.dirname, "clock.js"), "utf8");
+const require = createRequire(import.meta.url);
+const CLOCK = readFileSync(require.resolve("./clock.js"), "utf8");
 /** The buttons for a reader, which no recording shows. */
 const HIDDEN = ".slide-controls { display: none !important; }";
 

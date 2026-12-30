@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
 import type { Page } from "puppeteer";
 
 export type Format = "16:9" | "4:5";
@@ -11,13 +10,14 @@ export const FRAME_SIZE: Record<Format, { width: number; height: number }> = {
   "4:5": { width: 1080, height: 1350 },
 };
 
-const { resolve } = createRequire(import.meta.url);
-const brand = (file: string) => readFileSync(resolve(`@hackersandwizards/brand/${file}`), "utf8");
+const require = createRequire(import.meta.url);
+const brand = (file: string) =>
+  readFileSync(require.resolve(`@hackersandwizards/brand/${file}`), "utf8");
 
 /** Brand's faces with their files inside, since the frame's page has no route to them. */
 const faces = () =>
   brand("static-fonts.css").replace(/url\("[^"]*\/([^"/]+\.woff2)"\)/g, (_, file: string) => {
-    const data = readFileSync(resolve(`@hackersandwizards/brand/fonts/${file}`), "base64");
+    const data = readFileSync(require.resolve(`@hackersandwizards/brand/fonts/${file}`), "base64");
     return `url("data:font/woff2;base64,${data}")`;
   });
 
@@ -25,7 +25,7 @@ const css = () =>
   [
     faces(),
     ...["tokens.root.css", "stage.css", "night.css"].map(brand),
-    readFileSync(join(import.meta.dirname, "frame.css"), "utf8"),
+    readFileSync(require.resolve("./frame.css"), "utf8"),
   ].join("\n");
 
 /** Turns the page, already on the deck's origin, into the empty sheet the frames stand on. */
