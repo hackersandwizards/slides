@@ -98,7 +98,7 @@ export function CornerStart({
       className={`slide-footer ${position} pointer-events-none inset-x-(--slide-footer-side) bottom-(--slide-footer-inset) z-40 flex h-(--slide-footer-mark) items-center gap-5`}
     >
       {start}
-      <span className="slide-confidential min-w-0 flex-1 truncate text-sm leading-none text-text-subtle">
+      <span className="slide-confidential leading-normal min-w-0 flex-1 truncate text-sm text-text-subtle">
         {confidential}
       </span>
       {children}
