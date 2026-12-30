@@ -114,7 +114,7 @@ const NARRATED = /\b(?:chapter:|say:\[[^\]]*|pronunciations:\{[^}]*)$/;
  *  literals are not recognised. */
 function scan(source: string): { literal: Literal; narrated: boolean }[] {
   const found: { literal: Literal; narrated: boolean }[] = [];
-  // The code since the last closing bracket, without its spaces; a string stands there as its
+  // The code since the last closing brace, without its spaces; a string stands there as its
   // text where that is a name, so a quoted property reads like a bare one.
   let code = "";
   let i = 0;
@@ -129,7 +129,7 @@ function scan(source: string): { literal: Literal; narrated: boolean }[] {
       code += /^\w+$/.test(value) ? value : "_";
       i = end;
     } else {
-      code = c === "]" || c === "}" ? "" : code + c.trim();
+      code = c === "}" ? "" : code + c.trim();
       i++;
     }
   }

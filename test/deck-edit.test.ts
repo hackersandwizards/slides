@@ -62,6 +62,10 @@ describe("resolve", () => {
     ["quoted fields", `const s = { "chapter": "Now", "say": ["Now"], headline: "Now" }`],
     ["a comment inside a field", `const s = { say: [ // ]\n "Now"], headline: "Now" }`],
     ["pronunciations", `const d = { pronunciations: { "Now": "Now", x: "Now" }, name: "Now" }`],
+    [
+      "a computed pronunciation",
+      `const d = { pronunciations: { ["Now"]: "Now", y: "Now" }, name: "Now" }`,
+    ],
     ["a bracket in a sentence", `const s = { say: ["a ] b", "Now"], headline: "Now" }`],
   ])("still finds the slide's own text beside %s", (_, source) => {
     const last = source.lastIndexOf('"Now"');
