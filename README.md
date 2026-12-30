@@ -51,6 +51,7 @@ Each path is under `@hackersandwizards/slides/`. A working config, deck, deck pa
 - `slides-density`: fails on a slide shrunk below 0.8 to fit, one a statement should carry, or one
   the fit guard never fitted.
 - `slides-usage`: counts a deck's slides per slide type, variant and block, and lints the decks.
+- `slides-narrate`: speaks a deck's `say` and writes the audio, its times and its captions.
 - `slides-pptx`: writes a deck as a native PowerPoint file in the h&w design.
 - `slides-render-pptx`: previews an existing PowerPoint file as a PDF, PNGs and contact sheets.
   Linux uses offline LibreOffice Impress via `bwrap`. On macOS, ask before running it: it opens PowerPoint.

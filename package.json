@@ -14,6 +14,7 @@
     "slides-density": "scripts/density.ts",
     "slides-pins": "scripts/pins.ts",
     "slides-usage": "scripts/usage.ts",
+    "slides-narrate": "scripts/narrate.ts",
     "slides-pptx": "scripts/render-pptx.ts",
     "slides-render-pptx": "scripts/render-pptx-preview.sh"
   },
@@ -48,6 +49,10 @@
     "scripts/serve-dir.ts",
     "scripts/pins.ts",
     "scripts/usage.ts",
+    "scripts/narrate.ts",
+    "scripts/narrate-speak.py",
+    "scripts/narrate-speak.py.lock",
+    "scripts/narrated",
     "scripts/render-pptx.ts",
     "scripts/render-pptx-preview.sh",
     "scripts/render-pptx-sheet.py",

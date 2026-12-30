@@ -34,6 +34,33 @@ argument, `-` for standard input, holds one deck or a JSON array of decks, so a 
 decks are code pipes them all in at once; no deck at all fails. An error names a deck of an array
 by its `slug`, where the consumer sets one, else its `name`, and by its place in the array.
 
+## slides-narrate
+
+The command `slides-narrate <deck.json|-> <out folder> [--voice <name>]` speaks a deck's `say`
+([deck structure](deck-structure.md#a-narrated-deck)) and writes three files into the folder:
+`narration.m4a`, `narration.vtt` with the captions, and `narration.json`, the `Narration` of
+`types/slide` that a narrated page and `slides-video` read. The deck is the
+`Presentation` as JSON, as `slides-pptx` takes it. A sentence is spoken again only once its text, its
+pronunciation, the voice or the model changed; the same deck gives the same files.
+
+```sh
+bun scripts/slides-json.ts <slug> | bun run slides-narrate - public/<slug>
+```
+
+The voice is Kokoro's, synthetic, English only: `am_michael` by default, `--voice` takes any that
+starts with `af_`, `am_`, `bf_` or `bm_`. A deck whose `lang` is not `en` fails. Speaking takes
+about as long as the audio runs, measured on 32 processor threads and no graphics card.
+
+Install `uv`, which runs Python with the versions `scripts/narrate-speak.py.lock` pins, and `ffmpeg`.
+The first run fetches the model (354 MB) by checksum. Model and clips stay in
+`node_modules/.cache/slides-narrate/` under the Git root.
+
+Licences, as we read them: the model's weights are under Apache 2.0 and `kokoro-onnx` under MIT. It turns text into
+phonemes with `phonemizer` and espeak-ng, both GPL 3: this package contains neither, `uv` fetches them
+onto the machine that runs the command, as a program of its own that takes text and returns samples,
+and the audio it makes is no part of them. Putting them into a package or an image that is handed on
+would bring the GPL's terms with it.
+
 ## slides-pptx
 
 The command `slides-pptx <deck.json|-> <out.pptx> [--assets <dir>] [--strict] [--embed-fonts]` writes a deck as a native

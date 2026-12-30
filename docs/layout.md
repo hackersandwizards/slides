@@ -70,6 +70,9 @@ What each folder and module of the engine holds. The import layers and the publi
   `scripts/render-pptx-preview.sh` runs `slides-render-pptx` through offline LibreOffice Impress
   on Linux or PowerPoint on macOS (ask before opening it), and `render-pptx-sheet.py` assembles
   the PNG contact sheets.
+- `scripts/narrate.ts` is `slides-narrate`: `narrated/speech.ts` keeps the model and the clips and runs
+  `narrate-speak.py`, which speaks with Kokoro under its lock file, `narrated/timeline.ts` lays the
+  clips and reads the times off them, and `narrated/ffmpeg.ts` encodes.
 - `specimen/`: `slide-catalog.ts` assembles the specimen deck from `slides/`, every slide type and
   variant with fictional content. `images.ts` imports the images in `specimen/slide-catalog/` as
   `?url` like brand's logos, so a consumer's bundler serves them and `specimenImages` names them.

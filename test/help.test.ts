@@ -6,6 +6,7 @@ describe("--help", () => {
   for (const [script, flags] of [
     ["density.ts", ["--site", "--serve"]],
     ["usage.ts", ["--out", "--check"]],
+    ["narrate.ts", ["--voice"]],
     ["render-pptx.ts", ["--assets", "--strict", "--embed-fonts"]],
   ] as const)
     it(`${script} prints its arguments and exits 0`, () => {
