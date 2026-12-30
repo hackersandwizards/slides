@@ -30,7 +30,7 @@ fetches them without GitHub access. `git ls-remote --tags <repository URL>` list
 
 For an Astro site, use Bun 1.3 or later, Astro with `@astrojs/react`, and Tailwind 4 with
 `@tailwindcss/vite`. Pin the UI peers explicitly: React 19 with `react-dom`, motion, lucide-react,
-recharts, shiki and `tailwindcss`. `renderPdf` and `slides-density` need `puppeteer`; `slides-pptx`
+recharts, shiki and `tailwindcss`. `renderPdf`, `slides-density` and `slides-video` need `puppeteer`; `slides-pptx`
 needs `pptxgenjs` and `jszip`.
 
 For `slides-render-pptx` alone, install only the slides package and the
@@ -52,6 +52,7 @@ Each path is under `@hackersandwizards/slides/`. A working config, deck, deck pa
   the fit guard never fitted.
 - `slides-usage`: counts a deck's slides per slide type, variant and block, and lints the decks.
 - `slides-narrate`: speaks a deck's `say` and writes the audio, its times and its captions.
+- `slides-video`: films a narrated deck, wide or 4:5 with captions, or prints it as a 4:5 carousel PDF.
 - `slides-pptx`: writes a deck as a native PowerPoint file in the h&w design.
 - `slides-render-pptx`: previews an existing PowerPoint file as a PDF, PNGs and contact sheets.
   Linux uses offline LibreOffice Impress via `bwrap`. On macOS, ask before running it: it opens PowerPoint.

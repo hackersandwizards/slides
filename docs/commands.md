@@ -39,7 +39,7 @@ by its `slug`, where the consumer sets one, else its `name`, and by its place in
 The command `slides-narrate <deck.json|-> <out folder> [--voice <name>]` speaks a deck's `say`
 ([deck structure](deck-structure.md#a-narrated-deck)) and writes three files into the folder:
 `narration.m4a`, `narration.vtt` with the captions, and `narration.json`, the `Narration` of
-`types/slide` that a narrated page and `slides-video` read. The deck is the
+`types/slide` that a narrated page and [slides-video](#slides-video) read. The deck is the
 `Presentation` as JSON, as `slides-pptx` takes it. A sentence is spoken again only once its text, its
 pronunciation, the voice or the model changed; the same deck gives the same files.
 
@@ -60,6 +60,37 @@ phonemes with `phonemizer` and espeak-ng, both GPL 3: this package contains neit
 onto the machine that runs the command, as a program of its own that takes text and returns samples,
 and the audio it makes is no part of them. Putting them into a package or an image that is handed on
 would bring the GPL's terms with it.
+
+## slides-video
+
+The command `slides-video <page url> <narration.json> <out.mp4|out.pdf> [options]` films a narrated
+deck as its live slides show it, with entrances, reveal steps and its recordings running, or prints
+it as a carousel. Start the site first and pass the address of any page of the deck; the audio is
+read beside `narration.json`.
+
+```sh
+slides-video http://127.0.0.1:4321/<deck>/0 public/<deck>/narration.json deck.mp4
+slides-video http://127.0.0.1:4321/<deck>/0 public/<deck>/narration.json post.mp4 --format 4:5 --chapter 2
+slides-video http://127.0.0.1:4321/<deck>/0 public/<deck>/narration.json post.pdf --slides 3,5,9
+```
+
+- An `.mp4` is H.264 at 30 frames a second with AAC sound: 1920x1080, or with `--format 4:5`
+  1080x1350, the slide on top and the sentence being spoken large under it.
+- `--chapter <number|title>` cuts one chapter out, `--from` and `--to` any part, in seconds or as
+  `1:30`.
+- A `.pdf` is the carousel: a 4:5 page per spoken slide with every step open, all its sentences
+  under it, the text selectable. `--slides` picks and orders the slides by the number their page
+  counter shows; `narration.json` counts from 0. `--chapter`, `--from` and `--to` work too.
+- Every caption of one file has the same size, the largest at which the longest fits. Where none
+  does, the command fails and says so.
+- A recording on a slide starts with the slide, silent, and rests on its last frame.
+
+Chrome runs under a clock the command moves frame by frame, so no frame is skipped or half drawn
+and the same deck gives the same file. It takes about as long as the audio runs; a slide with a
+recording takes longer, since every frame of it is sought. The command cannot see whether the deck
+changed since it was spoken: run `slides-narrate` before it, which speaks only what changed.
+
+It needs `ffmpeg`, and `puppeteer` in the consumer with its `chrome-headless-shell`.
 
 ## slides-pptx
 

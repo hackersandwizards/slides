@@ -16,6 +16,8 @@ import { DeckLang, DeckNight } from "./SlideShell";
 
 interface Props {
   children: ReactNode;
+  /** The slide's index in its deck, as `data-slide`: what a script driving the deck waits for. */
+  index?: number;
   logo?: SlideLogo;
   theme?: "brand-dark";
   confidential?: string;
@@ -174,7 +176,16 @@ export function BrandStrip() {
 // drawn in the fallback beside Inter text re-breaks a `pretty` paragraph when Inter 700 lands.
 const FACES = [inter400, inter500, inter700, mono500, mono700];
 
-export function SlideContainer({ children, logo, theme, page, mark, lang, confidential }: Props) {
+export function SlideContainer({
+  children,
+  index,
+  logo,
+  theme,
+  page,
+  mark,
+  lang,
+  confidential,
+}: Props) {
   for (const href of FACES) preload(href, { as: "font", type: "font/woff2", crossOrigin: "" });
   const slides = (
     <DeckNight.Provider value={!!theme}>
@@ -188,6 +199,7 @@ export function SlideContainer({ children, logo, theme, page, mark, lang, confid
   return (
     <div
       className={viewportClassName}
+      data-slide={index}
       lang={lang}
       data-theme={theme ? "dark" : "light"}
       data-hw-night={theme ? "" : undefined}

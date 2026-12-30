@@ -1,0 +1,64 @@
+/* What slides-video draws round the live slide: nothing at 16:9, the caption under it at 4:5. Read
+   as text by frame.ts, after brand's tokens.root.css, stage.css and night.css. The rem is the
+   slide's own at 1920, so the caption's steps are the slide's. */
+:root {
+  font-size: var(--slide-root-print);
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--color-bg);
+}
+
+.frame {
+  display: flex;
+  flex-direction: column;
+  width: var(--slide-page-width);
+  height: var(--slide-page-height);
+  overflow: hidden;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  break-after: page;
+}
+
+.frame:last-child {
+  break-after: auto;
+}
+
+.frame iframe {
+  flex: none;
+  width: var(--slide-page-width);
+  height: var(--slide-page-height);
+  border: 0;
+}
+
+.frame[data-format="4:5"] {
+  --frame-scale: 0.5625;
+
+  width: calc(var(--slide-page-width) * var(--frame-scale));
+  height: calc(var(--slide-page-width) * var(--frame-scale) * 5 / 4);
+}
+
+.frame[data-format="4:5"] iframe {
+  margin: 0 calc(var(--slide-page-width) * (var(--frame-scale) - 1))
+    calc(var(--slide-page-height) * (var(--frame-scale) - 1)) 0;
+  transform: scale(var(--frame-scale));
+  transform-origin: 0 0;
+}
+
+.caption {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 3rem calc(var(--slide-side) * var(--frame-scale)) 2rem;
+  font-family: var(--type-lead-family);
+  font-size: calc(var(--text-body) * var(--slide-stage) * var(--caption-step, 2));
+  font-weight: var(--type-lead-weight);
+  line-height: var(--type-h4-line-height);
+  text-wrap: pretty;
+}
+
+.frame:not([data-format="4:5"]) .caption {
+  display: none;
+}

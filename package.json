@@ -15,6 +15,7 @@
     "slides-pins": "scripts/pins.ts",
     "slides-usage": "scripts/usage.ts",
     "slides-narrate": "scripts/narrate.ts",
+    "slides-video": "scripts/video.ts",
     "slides-pptx": "scripts/render-pptx.ts",
     "slides-render-pptx": "scripts/render-pptx-preview.sh"
   },
@@ -53,6 +54,7 @@
     "scripts/narrate-speak.py",
     "scripts/narrate-speak.py.lock",
     "scripts/narrated",
+    "scripts/video.ts",
     "scripts/render-pptx.ts",
     "scripts/render-pptx-preview.sh",
     "scripts/render-pptx-sheet.py",

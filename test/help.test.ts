@@ -7,6 +7,7 @@ describe("--help", () => {
     ["density.ts", ["--site", "--serve"]],
     ["usage.ts", ["--out", "--check"]],
     ["narrate.ts", ["--voice"]],
+    ["video.ts", ["--format", "--chapter", "--from", "--to", "--slides"]],
     ["render-pptx.ts", ["--assets", "--strict", "--embed-fonts"]],
   ] as const)
     it(`${script} prints its arguments and exits 0`, () => {

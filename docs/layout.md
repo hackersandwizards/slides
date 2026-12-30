@@ -73,6 +73,12 @@ What each folder and module of the engine holds. The import layers and the publi
 - `scripts/narrate.ts` is `slides-narrate`: `narrated/speech.ts` keeps the model and the clips and runs
   `narrate-speak.py`, which speaks with Kokoro under its lock file, `narrated/timeline.ts` lays the
   clips and reads the times off them, and `narrated/ffmpeg.ts` encodes.
+- `scripts/video.ts` is `slides-video`: `narrated/clip.ts` reads which part to show,
+  `narrated/stage.ts` opens the deck's page and moves it to a slide, found by the `data-slide` that
+  `SlideContainer` writes, `narrated/clock.js` stops the page's time and moves it, and
+  `narrated/record.ts` takes the frames. `narrated/frame.ts` and `frame.css` draw the 4:5 frame, for
+  the video and for `narrated/carousel.ts`, which prints the PDF. `test/pages/video.test.ts` films
+  the specimen deck in the catalog's `DeckView` story.
 - `specimen/`: `slide-catalog.ts` assembles the specimen deck from `slides/`, every slide type and
   variant with fictional content. `images.ts` imports the images in `specimen/slide-catalog/` as
   `?url` like brand's logos, so a consumer's bundler serves them and `specimenImages` names them.
