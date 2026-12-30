@@ -128,14 +128,14 @@ describe("edit mode", () => {
       act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "e" })));
     const first = render(<DeckEdit deck="/d" />);
     await press();
-    expect(document.documentElement.hasAttribute("data-deck-edit")).toBe(false);
+    expect(document.documentElement.hasAttribute("data-keys-held")).toBe(false);
     first.unmount();
     // The control: the same press after `?edit` starts it, and the opt-in outlives the query.
     history.replaceState(null, "", "/d/1?edit");
     render(<DeckEdit deck="/d" />);
     history.replaceState(null, "", "/d/2");
     await press();
-    expect(document.documentElement.hasAttribute("data-deck-edit")).toBe(true);
+    expect(document.documentElement.hasAttribute("data-keys-held")).toBe(true);
   });
 
   it("reports network and malformed JSON failures from the dev server", async () => {

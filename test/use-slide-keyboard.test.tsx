@@ -83,13 +83,13 @@ describe("useSlideKeyboard", () => {
         useSlideKeyboard(options);
         return [usePendingReveal(), usePendingReveal("behind")];
       },
-      { initialProps: { enabled: true, pending: true, undoable: false } },
+      { initialProps: { enabled: true, pending: 1, undoable: 0 } },
     );
 
     expect(result.current).toEqual([true, false]);
-    rerender({ enabled: false, pending: true, undoable: true });
+    rerender({ enabled: false, pending: 1, undoable: 2 });
     expect(result.current).toEqual([false, false]);
-    rerender({ enabled: true, pending: false, undoable: true });
+    rerender({ enabled: true, pending: 0, undoable: 2 });
     expect(result.current).toEqual([false, true]);
   });
 

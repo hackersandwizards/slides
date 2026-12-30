@@ -31,8 +31,6 @@ export function isDeepDive(slide: {
 /** A deck page and a catalog story frame a slide alike. */
 export function slideFrame(deck: Presentation, index: number) {
   return {
-    index,
-    count: deck.slides.length,
     logo: resolveSlideLogo(deck, index),
     theme: deck.theme,
     confidential: deck.confidential,

@@ -132,7 +132,9 @@ function useRevealProgress(
     return { forward: () => move("forward"), back: () => move("back") };
   }, [totalSteps, hasFooter]);
 
-  return { progress, stepper, moves: revealMoves({ totalSteps, hasFooter }, progress) };
+  const { revealedCount, footerVisible } = progress;
+  const ahead = totalSteps - revealedCount + Number(hasFooter && !footerVisible);
+  return { progress, stepper, ahead, behind: revealedCount + Number(footerVisible) };
 }
 
 // ArrowRight reveals the next step, then the footer; ArrowLeft takes them back in reverse, and
@@ -180,14 +182,14 @@ export function useProgressiveReveal({
   // backward arrival opens unrevealed. Here as well as in SlideNavigation: a story renders a slide without it.
   useEffect(() => writeStored("session", directionKey(), null), []);
 
-  const { progress, stepper, moves } = useRevealProgress(
+  const { progress, stepper, ahead, behind } = useRevealProgress(
     { totalSteps, hasFooter },
     full,
     showArrival,
   );
   const listening = canStep && !phone;
   useRevealKeys(stepper, listening);
-  useReportPendingReveal(listening && moves.forward !== null, listening && moves.back !== null);
+  useReportPendingReveal(listening ? ahead : 0, listening ? behind : 0);
 
   return phone
     ? { revealedCount: totalSteps, footerVisible: hasFooter, stepped: false }

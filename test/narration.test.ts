@@ -4,6 +4,7 @@ import {
   narrationChapters,
   narrationScript,
   narrationVtt,
+  readDeckMark,
   revealTimes,
   staleSlides,
 } from "../lib/narration";
@@ -154,4 +155,9 @@ One MCPs server &lt; two.
 00:00:07.000 --> 00:00:09.000
 Ship it.
 `);
+});
+
+it("reads where a deck page stands, and nothing before the page takes the keys", () => {
+  expect(readDeckMark("39 139 1 3")).toEqual({ slide: 39, slides: 139, open: 1, steps: 4 });
+  expect(readDeckMark(undefined)).toBeUndefined();
 });

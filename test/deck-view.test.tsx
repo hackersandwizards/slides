@@ -49,6 +49,22 @@ describe("DeckView", () => {
     expect(document.title).toBe(slideTitle(slideCatalog, 1));
   });
 
+  it("keeps where it stands on the root: slide, slides, steps open and to come", () => {
+    history.replaceState(null, "", "/stepped/0");
+    const slides = [slideCatalog.slides[39], slideCatalog.slides[0]];
+    const at = () => document.documentElement.dataset.at;
+    render(<DeckView presentation={{ name: "Stepped", slides }} index={0} basePath="/stepped" />);
+    expect(at()).toBe("0 2 0 4");
+    press("ArrowRight");
+    expect(at()).toBe("0 2 1 3");
+    press("ArrowRight");
+    press("ArrowLeft");
+    expect(at()).toBe("0 2 1 3");
+    act(() => history.replaceState(null, "", "/stepped/1"));
+    act(() => void window.dispatchEvent(new PopStateEvent("popstate")));
+    expect(at()).toBe("1 2 0 0");
+  });
+
   it("renders the requested slide on a server without storage", () => {
     vi.stubGlobal("window", undefined);
     vi.stubGlobal("localStorage", undefined);

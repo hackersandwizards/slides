@@ -74,12 +74,29 @@ export function narrationChapters(narration: Narration): NarrationChapter[] {
 
 /** The slide on show at `time` and its sentence: the one being spoken, or the last one through the
  *  pause after it, so a caption stays until the next begins. */
-export function narrationAt(
-  narration: Narration,
+export function narrationAt<S extends NarratedSlide>(
+  narration: { slides: S[] },
   time: number,
-): { slide: NarratedSlide; cue: NarrationCue } {
+): { slide: S; cue: NarrationCue } {
   const slide = narration.slides.findLast((s) => s.start <= time) ?? narration.slides[0];
   return { slide, cue: slide.cues.findLast((c) => c.at <= time) ?? slide.cues[0] };
+}
+
+/** Where a deck page stands. */
+export interface DeckMark {
+  slide: number;
+  slides: number;
+  /** How many of the slide's reveal steps are open, and how many it has. */
+  open: number;
+  steps: number;
+}
+
+/** Reads the `data-at` that `useDeckMark` keeps on a deck page's root; undefined while the page does
+ *  not take the arrow keys yet. */
+export function readDeckMark(mark: string | undefined): DeckMark | undefined {
+  if (!mark) return undefined;
+  const [slide, slides, open, ahead] = mark.split(" ").map(Number);
+  return { slide, slides, open, steps: open + ahead };
 }
 
 /** How long a slide's entrance runs before its first step may come, in seconds. */

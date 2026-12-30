@@ -183,7 +183,7 @@ describe("DeckEdit", () => {
     vi.spyOn(deckSync, "role").mockReturnValue("presenter");
     render(<DeckEdit deck="/deck" />);
     press("e");
-    expect("deckEdit" in document.documentElement.dataset).toBe(false);
+    expect("keysHeld" in document.documentElement.dataset).toBe(false);
   });
 
   it("asks nothing for a click on the page itself, outside every element", async () => {

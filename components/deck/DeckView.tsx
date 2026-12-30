@@ -4,6 +4,7 @@ import { slideComponents } from "@hackersandwizards/slides/lib/slide-components"
 import { slideFrame } from "../../lib/slide-framing";
 import { slideTitle } from "../../lib/slide-utils";
 import { usePathname } from "../../lib/navigate";
+import { useDeckMark } from "../../lib/reveal-state";
 import { SlideContainer } from "../slides/SlideContainer";
 import { SlideNavigation } from "../slides/SlideNavigation";
 import { SlideHints } from "../slides/SlideHints";
@@ -40,6 +41,7 @@ export function DeckView({ presentation, index: initial, basePath, documentTitle
     /^\d+$/.test(match) && Number(match) < presentation.slides.length ? Number(match) : initial;
   const slide = presentation.slides[index];
   const SlideComponent = slideComponents[slide.type];
+  useDeckMark(index, presentation.slides.length);
 
   useEffect(() => {
     if (documentTitle) document.title = slideTitle(presentation, index);

@@ -159,14 +159,14 @@ describe("closingClaim", () => {
 
 describe("ignoredKey", () => {
   afterEach(() => {
-    delete document.documentElement.dataset.deckEdit;
+    delete document.documentElement.dataset.keysHeld;
   });
   const key = (isTrusted: boolean, init: KeyboardEventInit = {}) =>
     ({ isTrusted, metaKey: false, ctrlKey: false, altKey: false, ...init }) as KeyboardEvent;
 
   it("holds back a key pressed on the page only while edit mode is on", () => {
     expect(ignoredKey(key(true))).toBe(false);
-    document.documentElement.dataset.deckEdit = "";
+    document.documentElement.dataset.keysHeld = "";
     expect(ignoredKey(key(true))).toBe(true);
   });
 
@@ -181,7 +181,7 @@ describe("ignoredKey", () => {
 
   // Touch buttons and replays from the speaker window dispatch their own presses.
   it("lets presses the engine dispatches through", () => {
-    document.documentElement.dataset.deckEdit = "";
+    document.documentElement.dataset.keysHeld = "";
     expect(ignoredKey(key(false))).toBe(false);
   });
 

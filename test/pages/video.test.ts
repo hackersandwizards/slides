@@ -137,7 +137,8 @@ describe("a deck of one slide", () => {
       const open = await stageSlide(page, one, { slide: 0, format: "4:5", revealed: true });
       expect(await cards(open.deck)).toBe(4);
       const stepped = await stageSlide(page, one, { slide: 0, format: "4:5" });
-      expect(await holdAtEntrance(stepped, one, 0)).toBe(4);
+      expect(stepped.mark).toMatchObject({ slides: 1, steps: 4 });
+      await holdAtEntrance(stepped, one);
       expect(await cards(stepped.deck)).toBe(0);
       await page.close();
     },

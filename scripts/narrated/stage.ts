@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import type { Browser, Frame, Page } from "puppeteer";
+import { type DeckMark, readDeckMark } from "../../lib/narration";
 import { UNFITTED_SLIDE, isDrawn } from "../render-pdf";
 import { type Format, FRAME_SIZE, addFrame, openSheet } from "./frame";
 
@@ -38,31 +39,34 @@ export async function openStage(browser: Browser, url: string, format: Format): 
   return page;
 }
 
-/** Moves the deck to a slide within the page, as its arrow keys do, and waits until it stands. The
- *  move is repeated, since one made before the page hydrated reaches no one, and the wait counts
- *  real frames, since timers may be held. */
-async function goTo(deck: Frame, slide: number, revealed = false): Promise<void> {
+/** Moves the deck to a slide within the page, as its arrow keys do, and waits until the slide takes
+ *  the keys, `revealed` with no step left to open. The move is repeated, since one made before the
+ *  page hydrated reaches no one, and the wait counts real frames, since timers may be held. */
+async function goTo(deck: Frame, slide: number, revealed = false): Promise<DeckMark> {
   const shown = await deck.evaluate(
-    async (n, query) => {
+    async (n, query, stands) => {
       const base = location.pathname.replace(/\/(\d+\/?)?$/, "");
       for (let frames = 0; frames < 1800; frames++) {
-        if (document.querySelector<HTMLElement>("[data-slide]")?.dataset.slide === String(n))
-          return true;
+        const mark = document.documentElement.dataset.at;
+        if (mark && new RegExp(stands).test(mark)) return mark;
         if (frames % 10 === 0) {
           history.pushState(null, "", `${base}/${n}${query}`);
           window.dispatchEvent(new PopStateEvent("popstate"));
         }
         await window.slidesClock.realFrame();
       }
-      return false;
+      return undefined;
     },
     slide,
     revealed ? "?revealed" : "",
+    `^${slide} \\d+ \\d+ ${revealed ? "0" : "\\d+"}$`,
   );
-  if (!shown)
+  const mark = readDeckMark(shown);
+  if (!mark)
     throw new Error(
       `Slide ${slide} never showed at ${deck.url()}. Pass the address of a page of the narrated deck that renders DeckView, and narrate the deck again if it lost slides.`,
     );
+  return mark;
 }
 
 /** How long a slide may take to draw, in ms. */
@@ -107,20 +111,11 @@ async function loaded(deck: Frame): Promise<void> {
   });
 }
 
-/** How often the arrow key steps the slide on show before it would leave it. */
-const countSteps = (deck: Frame) =>
-  deck.evaluate(async () => {
-    let steps = 0;
-    while (await window.slidesClock.press()) {
-      steps++;
-      await window.slidesClock.realFrame();
-    }
-    return steps;
-  });
-
 export interface StagedSlide {
   frame: number;
   deck: Frame;
+  /** The slide, its deck and its steps, as it was staged. */
+  mark: DeckMark;
   night: boolean;
 }
 
@@ -137,35 +132,31 @@ export async function stageSlide(
   const element = (await page.$$(".frame iframe"))[frame];
   const deck = await element.contentFrame();
   await deck.addStyleTag({ content: HIDDEN });
-  await goTo(deck, slide, revealed);
+  const mark = await goTo(deck, slide, revealed);
   await loaded(deck);
   const night = await deck.evaluate(
     () => !!document.querySelector('.slide-night, .slide-viewport[data-theme="dark"]'),
   );
-  return { frame, deck, night };
+  return { frame, deck, mark, night };
 }
 
 /** Leaves the slide, so that going to it mounts it anew. A deck of one slide has no other: its page
  *  loads again, and the slide stands without its entrance, as for a reader who opens the page. */
-async function leave(deck: Frame, url: string, slide: number): Promise<void> {
-  const slides = await deck.$eval("[data-slides]", (el) => Number(el.getAttribute("data-slides")));
-  if (slides > 1) return goTo(deck, slide === 0 ? 1 : slide - 1);
+async function leave({ deck, mark }: StagedSlide, url: string): Promise<void> {
+  if (mark.slides > 1) {
+    await goTo(deck, mark.slide === 0 ? 1 : mark.slide - 1);
+    return;
+  }
   await deck.goto(url);
   await deck.addStyleTag({ content: HIDDEN });
 }
 
-/** Rehearses the staged slide, which loads it and counts its reveal steps, then stops the clock and
- *  opens the slide anew: its entrance stands at its first moment. */
-export async function holdAtEntrance(
-  { deck }: StagedSlide,
-  url: string,
-  slide: number,
-): Promise<number> {
-  const steps = await countSteps(deck);
-  await leave(deck, url, slide);
+/** Stops the clock and opens the staged slide anew: its entrance stands at its first moment. */
+export async function holdAtEntrance(staged: StagedSlide, url: string): Promise<void> {
+  const { deck, mark } = staged;
+  await leave(staged, url);
   await loaded(deck);
   await deck.evaluate(() => window.slidesClock.hold());
-  await goTo(deck, slide);
+  await goTo(deck, mark.slide);
   await loaded(deck);
-  return steps;
 }

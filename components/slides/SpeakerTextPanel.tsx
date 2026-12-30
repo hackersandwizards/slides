@@ -28,10 +28,10 @@ async function saveDeckNote(basePath: string, from: string, to: string): Promise
 function useDeckEditFlag(editing: boolean) {
   useEffect(() => {
     const root = document.documentElement;
-    if (!editing || "deckEdit" in root.dataset) return;
-    root.dataset.deckEdit = "";
+    if (!editing || "keysHeld" in root.dataset) return;
+    root.dataset.keysHeld = "";
     return () => {
-      delete root.dataset.deckEdit;
+      delete root.dataset.keysHeld;
     };
   }, [editing]);
 }

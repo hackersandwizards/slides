@@ -23,8 +23,8 @@ const STORAGE_KEY = "deck-edit";
 const ARMED_KEY = "deck-edit-armed";
 
 const STYLE = `
-html[data-deck-edit] body :is(h1,h2,h3,h4,h5,h6,p,li,blockquote,figcaption,td,th,dt,dd):hover,
-html[data-deck-edit] body *:not(:has(*)):hover { outline: var(--slide-edit-outline) dashed ${DECK_EDIT_LEAD}; outline-offset: var(--slide-edit-outline); cursor: text; }`;
+html[data-keys-held] body :is(h1,h2,h3,h4,h5,h6,p,li,blockquote,figcaption,td,th,dt,dd):hover,
+html[data-keys-held] body *:not(:has(*)):hover { outline: var(--slide-edit-outline) dashed ${DECK_EDIT_LEAD}; outline-offset: var(--slide-edit-outline); cursor: text; }`;
 
 function collectElementChain(target: EventTarget | null): Element[] {
   const chain: Element[] = [];
@@ -141,7 +141,7 @@ function useDeckEditSession(
 
   useEffect(() => {
     if (!enabled) return;
-    document.documentElement.dataset.deckEdit = "";
+    document.documentElement.dataset.keysHeld = "";
     // A press outside an open field commits that field: the click it ends picks nothing.
     let committing = false;
     const marks = new RefusalMarks();
@@ -180,7 +180,7 @@ function useDeckEditSession(
     return () => {
       window.removeEventListener("mousedown", swallow, true);
       window.removeEventListener("click", pick, true);
-      delete document.documentElement.dataset.deckEdit;
+      delete document.documentElement.dataset.keysHeld;
       marks.clear();
       clear();
       overlay.close();

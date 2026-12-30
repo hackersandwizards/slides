@@ -72,8 +72,8 @@ export function useCarousel({
       return false;
     },
     enabled: keys,
-    pending: index < max,
-    undoable: index > min,
+    pending: max - index,
+    undoable: index - min,
   });
 
   return [phone ? max : index, setIndex, keys];

@@ -287,8 +287,8 @@ describe("useProgressiveReveal", () => {
 
   it("keeps the hint while another reporter still has a step ahead", () => {
     const hints = renderHook(() => [usePendingReveal(), usePendingReveal("behind")]);
-    const first = renderHook(() => useReportPendingReveal(true));
-    const second = renderHook(() => useReportPendingReveal(true));
+    const first = renderHook(() => useReportPendingReveal(1));
+    const second = renderHook(() => useReportPendingReveal(1));
     first.unmount();
     expect(hints.result.current).toEqual([true, false]);
     second.unmount();

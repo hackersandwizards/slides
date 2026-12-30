@@ -25,7 +25,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   Reflect.deleteProperty(HTMLElement.prototype, "scrollTo");
   Reflect.deleteProperty(HTMLElement.prototype, "scrollBy");
-  delete document.documentElement.dataset.deckEdit;
+  delete document.documentElement.dataset.keysHeld;
 });
 
 describe("PresenterView in the speaker window", () => {
@@ -91,7 +91,7 @@ describe("PresenterView in the speaker window", () => {
     render(<PresenterView notes={["Original note"]} basePath="/deck" />);
 
     fireEvent.click(screen.getByRole("button", { name: "Edit notes" }));
-    expect("deckEdit" in document.documentElement.dataset).toBe(true);
+    expect("keysHeld" in document.documentElement.dataset).toBe(true);
     const textarea = screen.getByLabelText("Speaker notes text");
     fireEvent.change(textarea, { target: { value: "Updated note" } });
     await act(async () => {
@@ -105,7 +105,7 @@ describe("PresenterView in the speaker window", () => {
       }),
     );
     expect(screen.getByText("Updated note")).toBeInTheDocument();
-    expect("deckEdit" in document.documentElement.dataset).toBe(false);
+    expect("keysHeld" in document.documentElement.dataset).toBe(false);
   });
 
   it("reports an error when saving notes for a slide without a notes field", async () => {

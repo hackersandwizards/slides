@@ -11,10 +11,10 @@ interface UseSlideKeyboardOptions {
   onBackspace?: () => void;
   onKey?: (key: string) => void;
   enabled?: boolean;
-  /** True while the next ArrowRight still reveals a step on this slide, for the presenter hint. */
-  pending?: boolean;
-  /** True while the next ArrowLeft still takes a step back on this slide, for the Previous button. */
-  undoable?: boolean;
+  /** How many steps ArrowRight still reveals on this slide. */
+  pending?: number;
+  /** How many steps ArrowLeft still takes back on this slide. */
+  undoable?: number;
 }
 
 interface SlideKeyAction {
@@ -37,7 +37,10 @@ function consumeSlideKey(event: KeyboardEvent) {
 export function useSlideKeyboard(options: UseSlideKeyboardOptions) {
   const optionsRef = useRef(options);
   const enabled = options.enabled !== false;
-  useReportPendingReveal(enabled && !!options.pending, enabled && !!options.undoable);
+  useReportPendingReveal(
+    enabled ? (options.pending ?? 0) : 0,
+    enabled ? (options.undoable ?? 0) : 0,
+  );
 
   useEffect(() => {
     optionsRef.current = options;
