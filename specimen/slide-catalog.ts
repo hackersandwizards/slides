@@ -43,6 +43,7 @@ export const slideCatalog: Presentation = {
   confidential: "Specimen deck, fictional content",
   subtitle: "Every slide type and its variants",
   speakers: ["hackers&wizards"],
+  pronunciations: { "CLAUDE.md": "Claude M D" },
   slides: [
     ...openingSlides,
     ...contentLayoutSlides,

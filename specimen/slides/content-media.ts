@@ -25,6 +25,9 @@ export const mediaBlockSlides: Slide[] = [
       },
     ],
     notes: "content blocks: video with poster and caption.",
+    say: [
+      "Here an agent adds one option to a fictional repository, runs the tests and opens a pull request.",
+    ],
   },
   {
     type: "content",
@@ -176,6 +179,11 @@ export const imageStepsSlide: Slide = {
     },
   ],
   notes: "content blocks: image-steps, three pictures replacing each other in place.",
+  say: [
+    "The board opens the sprint.",
+    "It feeds one chart.",
+    "And behind each card stands the code.",
+  ],
 };
 
 export const profileLinksSlide: Slide = {

@@ -83,6 +83,14 @@ export const cardAndFigureSlides: Slide[] = [
       },
     ],
     notes: "visual blocks: cards with columns, highlight, a list per card, revealed one by one.",
+    chapter: "How a ticket travels",
+    say: [
+      "A ticket passes four stations.",
+      "Intake gives it a template and an owner.",
+      "The plan names the steps, the checks and the risks, before anyone writes code.",
+      "The build starts with a test and moves in small commits.",
+      "It ships behind a flag, once a person has reviewed it.",
+    ],
   },
   {
     type: "content",

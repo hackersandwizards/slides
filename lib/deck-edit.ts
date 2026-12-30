@@ -96,9 +96,28 @@ const specifier = (source: string, l: Literal) =>
 const discriminator = (source: string, l: Literal) =>
   /\b(?:type|variant|layout)\s*:\s*$/.test(source.slice(Math.max(0, l.start - 20), l.start));
 
-/** The literals an edit may land on: every plain one but a module specifier or a discriminator. */
-const editable = (source: string) =>
-  literals(source).filter((l) => !specifier(source, l) && !discriminator(source, l));
+/** The narration's literals, a slide's `chapter` and the sentences of its `say`: no slide draws
+ *  them, and a chapter often repeats its slide's headline. */
+function narrated(source: string, all: Literal[]): Set<Literal> {
+  const found = new Set<Literal>();
+  let saying = false;
+  let end = 0;
+  for (const l of all) {
+    const between = source.slice(end, l.start);
+    saying = /\bsay\s*:\s*\[[^\]]*$/.test(between) || (saying && !between.includes("]"));
+    if (saying || /\bchapter\s*:\s*$/.test(between)) found.add(l);
+    end = l.end;
+  }
+  return found;
+}
+
+/** The literals an edit may land on: every plain one but a module specifier, a discriminator and
+ *  the narration's. */
+function editable(source: string): Literal[] {
+  const all = literals(source);
+  const unseen = narrated(source, all);
+  return all.filter((l) => !specifier(source, l) && !discriminator(source, l) && !unseen.has(l));
+}
 
 /** Every plain string literal in a TypeScript source, comments skipped. Templates with substitutions
  *  or out-of-range Unicode escapes are left out. Regex literals are not recognised. */

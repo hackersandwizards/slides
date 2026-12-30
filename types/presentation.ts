@@ -24,7 +24,13 @@ import type {
 import type { ChartSlide, TeamTopologySlide, WheelSlide, DecisionSlide } from "./diagram-slides";
 
 export type SlideBase = {
+  /** The speaker's own notes, shown in the speaker window. */
   notes?: string;
+  /** What a voice says on this slide, one sentence per entry: also its caption and its line in the
+   *  transcript. `slides-narrate` speaks it; no slide draws it. */
+  say?: string[];
+  /** The chapter of the narrated deck that this slide opens. */
+  chapter?: string;
 };
 
 export type Slide = SlideBase &
@@ -71,6 +77,8 @@ export interface Presentation {
   // Per-slide logo override. An explicit `null` forces the default h&w logo on
   // that slide (overriding `logo`); an absent index falls back to `logo`.
   slideLogos?: Record<number, SlideLogo>;
+  /** Words the voice reads differently than `say` writes them: `{ MCP: "M C P" }`. */
+  pronunciations?: Record<string, string>;
   slides: Slide[];
 }
 

@@ -6,3 +6,4 @@ export type * from "./comparison-slides";
 export type * from "./planning-slides";
 export type * from "./diagram-slides";
 export type * from "./presentation";
+export type * from "./narration";

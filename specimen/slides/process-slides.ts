@@ -105,6 +105,7 @@ export const workflowSlides: Slide[] = [
     ],
     footer: "Review on Friday decides what Monday plans.",
     notes: "process: three nodes, highlight, footer.",
+    say: ["Every week runs the same loop: plan, build, review."],
   },
   {
     type: "process",

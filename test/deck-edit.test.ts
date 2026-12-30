@@ -45,6 +45,18 @@ describe("resolve", () => {
     expect(resolve(DECK, ["Line oneLine two"])).toEqual({ value: "Line one\nLine two", index: 0 });
   });
 
+  // A chapter repeats its slide's headline and a sentence may repeat a line: the click means the
+  // text on the slide.
+  it("never lands on a slide's chapter or spoken sentences", () => {
+    const slide = `const s = { chapter: "Why now", say: ["It moved.", "Ship it."], headline: "Why now", lines: ["Ship it."] }`;
+    expect(resolve(slide, ["Why now"])).toEqual({ value: "Why now", index: 0 });
+    expect(resolve(slide, ["Ship it."])).toEqual({ value: "Ship it.", index: 0 });
+    expect(resolve(slide, ["It moved."])).toHaveProperty("error");
+    expect(replace(slide, "Ship it.", "Go.")).toEqual({
+      source: slide.replace('lines: ["Ship it."]', 'lines: ["Go."]'),
+    });
+  });
+
   // F17: a wrapper of a title and its subtitle showed the deck's name, which the click then
   // rewrote; an engine label equal to a `type` rewrote the slide's type.
   it("passes over a wrapper of two strings and never lands on a discriminator", () => {

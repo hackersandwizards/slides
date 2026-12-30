@@ -78,6 +78,8 @@ const NOT_TEXT = new Set([
   "url",
   "icon",
   "notes",
+  "say",
+  "chapter",
   "storageKey",
   "variant",
   "layout",

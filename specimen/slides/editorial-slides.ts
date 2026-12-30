@@ -49,6 +49,7 @@ export const profileAndStatementSlides: Slide[] = [
     points: ["The plan is reviewed", "Code follows the plan", "Review reads both"],
     closing: "The plan comes first.\nThat is the whole method.",
     notes: "statement: highlight, crossed-out, points, plain closing in two lines.",
+    say: ["So the plan comes first, and CLAUDE.md says so."],
   },
   {
     type: "statement",

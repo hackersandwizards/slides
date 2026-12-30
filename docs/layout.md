@@ -27,6 +27,9 @@ What each folder and module of the engine holds. The import layers and the publi
   as one Node request handler, which each consumer mounts on its dev server with its own map from
   deck path to file. `lib/vite.ts` is a consumer's Vite `optimizeDeps`, read from the engine's
   imports.
+  `lib/narration.ts` is what a narrated deck computes from its `say` and its `Narration` file: the
+  script the commands speak and draw, chapters, the slide and caption at a time, WebVTT, the times of
+  the reveal steps and the slides whose narration is stale.
 - `types/slide.ts`: the slide types and content blocks a deck may use. `types/url-imports.d.ts`
   declares the `?url` imports for a consumer's own typecheck.
 - `styles/tokens.css`: the slide's roles, each a `var()` over brand: it imports the brand tokens,

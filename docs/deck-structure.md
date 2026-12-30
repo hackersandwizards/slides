@@ -45,3 +45,24 @@ frame, and the cards as its items, words unchanged.
 `bun run brand-slide-sketch-prompt` prints the prompt. No other slide gets
 a sketch: on a title, agenda, transition, statement, comparison, process, data or closing slide, and
 on a concept slide of paragraphs, the slide reads better without one.
+
+## A narrated deck
+
+A deck that speaks sets `say` on each slide the voice explains: one sentence per entry, each also
+its caption and its line in the transcript, so write it as it reads on screen, without markdown.
+`notes` stays the speaker's own text. A slide without `say` is left out of the narrated deck, its
+audio and its video. `chapter` on a slide names the chapter that opens there; on a slide without
+`say`, such as a divider, it opens at the next slide that has one. No slide, printed page or
+PowerPoint file draws either field.
+
+The reveal steps of a slide follow its sentences: with fewer steps than sentences the first sentence
+introduces the slide and each step comes with a later one, so four cards want five sentences; with
+as many or more they spread evenly over the time the slide is spoken (`revealTimes` in
+`@hackersandwizards/slides/lib/narration`).
+
+The deck's `pronunciations` give the voice another reading of a word than the caption shows, whole
+words only: `{ MCP: "M C P", "CLAUDE.md": "Claude M D" }`.
+
+[slides-narrate](commands.md#slides-narrate) speaks the sentences and writes the `Narration` file
+(`types/slide`); `staleSlides(deck, narration)` in `lib/narration` names the slides whose `say`,
+`chapter` or pronunciations have changed since.

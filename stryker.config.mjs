@@ -13,6 +13,7 @@ export default {
     "lib/deck-edit.ts",
     "lib/logo.ts",
     "lib/markdown.tsx",
+    "lib/narration.ts",
     "lib/presenter-sync.ts",
     "lib/section-styles.ts",
     "lib/{browser-storage,catalog-classification,closing-copy,content-block-aliases,content-redraw,figure-layout,gallery-media,link-labels,people-slides,process-layout,regular-sections,slide-aliases,slide-arrival,slide-framing,slide-input,slide-timing,slide-utils,slide-words,stage-fit,title-slide,two-column-tones}.ts",

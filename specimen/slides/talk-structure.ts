@@ -8,6 +8,8 @@ export const openingSlides: Slide[] = [
     lang: "en",
     subtitle: "Every slide type and its variants, with fictional content",
     notes: "title: with subtitle, setting the deck's language.",
+    chapter: "Opening",
+    say: ["Welcome to the slide catalog, the deck that shows every slide once."],
   },
   {
     type: "title",
@@ -140,6 +142,7 @@ export const activitiesAndDividers: Slide[] = [
     speakerName: "Mara Lindqvist",
     speakerCompany: "Lumen Freight",
     notes: "transition: pre-text, subtitle, speaker.",
+    chapter: "Review that starts from green",
   },
   {
     type: "transition",
@@ -155,6 +158,7 @@ export const activitiesAndDividers: Slide[] = [
     headline: "The operational\ntactics",
     subtitle: "Where each tactic sits in the pipeline.",
     notes: "transition: night, the divider that opens a deep-dive part.",
+    say: ["Now a level deeper, into the tactics of every day."],
   },
   {
     type: "deep-dive-divider",
