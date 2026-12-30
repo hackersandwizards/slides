@@ -41,7 +41,8 @@ The command `slides-narrate <deck.json|-> <out folder> [--voice <name>]` speaks 
 `narration.m4a`, `narration.vtt` with the captions, and `narration.json`, the `Narration` of
 `types/slide` that a narrated page and [slides-video](#slides-video) read. The deck is the
 `Presentation` as JSON, as `slides-pptx` takes it. A sentence is spoken again only once its text, its
-pronunciation, the voice or the model changed; the same deck gives the same files.
+pronunciation, the voice or the model changed; with its clips still cached, the same deck gives the
+same files. Kokoro speaks a sentence some hundredths of a second longer or shorter each time.
 
 ```sh
 bun scripts/slides-json.ts <slug> | bun run slides-narrate - public/<slug>
@@ -52,8 +53,9 @@ starts with `af_`, `am_`, `bf_` or `bm_`. A deck whose `lang` is not `en` fails.
 about as long as the audio runs, measured on 32 processor threads and no graphics card.
 
 Install `uv`, which runs Python with the versions `scripts/narrate-speak.py.lock` pins, and `ffmpeg`.
-The first run fetches the model (354 MB) by checksum. Model and clips stay in
-`node_modules/.cache/slides-narrate/` under the Git root.
+The first run fetches the model (354 MB) by checksum, and `uv` its packages (314 MB). They, the clips
+and everything else a run writes on the way stay in `node_modules/.cache/slides-narrate/` under the
+Git root, whose path may be 86 characters long: espeak-ng reads no longer path than 159.
 
 Licences, as we read them: the model's weights are under Apache 2.0 and `kokoro-onnx` under MIT. It turns text into
 phonemes with `phonemizer` and espeak-ng, both GPL 3: this package contains neither, `uv` fetches them
@@ -83,12 +85,18 @@ slides-video http://127.0.0.1:4321/<deck>/0 public/<deck>/narration.json post.pd
   counter shows; `narration.json` counts from 0. `--chapter`, `--from` and `--to` work too.
 - Every caption of one file has the same size, the largest at which the longest fits. Where none
   does, the command fails and says so.
+- A word wider than the caption breaks only where no size holds it whole.
+- A deck of one slide shows it as it opens on a load, without its entrance.
 - A recording on a slide starts with the slide, silent, and rests on its last frame.
 
 Chrome runs under a clock the command moves frame by frame, so no frame is skipped or half drawn
 and the same deck gives the same file. It takes about as long as the audio runs; a slide with a
 recording takes longer, since every frame of it is sought. The command cannot see whether the deck
 changed since it was spoken: run `slides-narrate` before it, which speaks only what changed.
+
+Both commands check their input first and name what is wrong in it. They write beside the last output
+and replace it only once the new one is whole, so one that fails or is interrupted leaves it as it
+was. The recorder holds the pictures of eight slides at most.
 
 It needs `ffmpeg`, and `puppeteer` in the consumer with its `chrome-headless-shell`.
 

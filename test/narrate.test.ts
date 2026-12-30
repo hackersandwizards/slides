@@ -1,8 +1,22 @@
-import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { once } from "node:events";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { rejection } from "@hackersandwizards/scaffolding/rejection";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { download } from "../scripts/narrated/speech";
 import { layTimeline } from "../scripts/narrated/timeline";
 import type { Narration } from "../types/slide";
 
@@ -15,7 +29,8 @@ const tools = join(dir, "bin");
 const cache = join(dir, "node_modules/.cache/slides-narrate");
 mkdirSync(tools);
 mkdirSync(cache, { recursive: true });
-for (const file of ["kokoro-v1.0.onnx", "voices-v1.0.bin"]) writeFileSync(join(cache, file), "");
+for (const file of ["beb0d1848dee9a49-kokoro-v1.0.onnx", "bca610b8308e8d99-voices-v1.0.bin"])
+  writeFileSync(join(cache, file), "");
 const tool = (name: string, body: string) => {
   writeFileSync(join(tools, name), `#!/usr/bin/env bun\n${body}`);
   chmodSync(join(tools, name), 0o755);
@@ -23,18 +38,30 @@ const tool = (name: string, body: string) => {
 tool(
   "uv",
   `const { clips } = await Bun.stdin.json();
+if (clips.some(({ text }) => text === "Hang.")) {
+  await Bun.write("hanging", String(process.pid));
+  await Bun.sleep(60_000);
+}
 for (const { text, out } of clips) await Bun.write(out, new Uint8Array(4800 * text.length));
+await Bun.write("speaker-env.json", JSON.stringify(process.env));
 await Bun.write("spoken.json", JSON.stringify(clips.map((clip) => clip.text)));`,
 );
-tool("ffmpeg", `await Bun.write(process.argv.at(-1), await Bun.stdin.bytes());`);
+// Broken half way through its file, as by a full disk.
+tool(
+  "ffmpeg",
+  `await Bun.write(process.argv.at(-1), await Bun.stdin.bytes());
+if (await Bun.file("ffmpeg-fails").exists()) process.exit(3);`,
+);
 
+const COMMAND = join(__dirname, "../scripts/narrate.ts");
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/.test(k)));
+const inside = { cwd: dir, env: { ...env, PATH: `${tools}:${env.PATH}` } };
+const input = (deck: object) => JSON.stringify({ name: "Spoken", lang: "en", ...deck });
 const narrate = (deck: object, ...options: string[]) => {
   rmSync(join(dir, "spoken.json"), { force: true });
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/.test(k)));
-  return spawnSync("bun", [join(__dirname, "../scripts/narrate.ts"), "-", "out", ...options], {
-    cwd: dir,
-    env: { ...env, PATH: `${tools}:${env.PATH}` },
-    input: JSON.stringify({ name: "Spoken", lang: "en", ...deck }),
+  return spawnSync("bun", [COMMAND, "-", "out", ...options], {
+    ...inside,
+    input: input(deck),
     encoding: "utf8",
   });
 };
@@ -104,6 +131,22 @@ describe("slides-narrate", () => {
       says: /nothing to speak.*say: \[/,
     },
     { given: "no deck", deck: { slides: undefined }, says: /needs a name and a slides array/ },
+    { given: "no slide", deck: { slides: [null] }, says: /slides\[0\] is no slide/ },
+    {
+      given: "a say that is no list",
+      deck: { slides: [{ say: "One." }] },
+      says: /slides\[0\]\.say is no list of sentences/,
+    },
+    {
+      given: "a chapter that is no text",
+      deck: { slides: [{ ...say("One."), chapter: 5 }] },
+      says: /slides\[0\]\.chapter is no text/,
+    },
+    {
+      given: "a pronunciation that is no text",
+      deck: { pronunciations: { MCP: 5 }, slides: [say("One.")] },
+      says: /maps words to readings/,
+    },
   ])("fails on $given, naming what to do", ({ deck, says }) => {
     const { status, stderr } = narrate(deck);
     expect(status).toBe(1);
@@ -114,5 +157,72 @@ describe("slides-narrate", () => {
     const { status, stderr } = narrate({ slides: [say("One.")] }, "--voice", "jf_alpha");
     expect(status).toBe(1);
     expect(stderr).toContain("Pass --voice af_…, am_…, bf_… or bm_…");
+  });
+
+  it("keeps everything the voice installs inside the ignored cache", () => {
+    narrate({ slides: [say("Kept inside.")] });
+    const speaker = JSON.parse(written("speaker-env.json")) as Record<string, string>;
+    const inCache = ["UV_CACHE_DIR", "UV_PYTHON_INSTALL_DIR", "TMPDIR"].filter((name) =>
+      speaker[name].startsWith(realpathSync(cache)),
+    );
+    expect(inCache).toEqual(["UV_CACHE_DIR", "UV_PYTHON_INSTALL_DIR", "TMPDIR"]);
+  });
+});
+
+describe("a slides-narrate that does not finish", () => {
+  const files = () =>
+    Object.fromEntries(readdirSync(join(dir, "out")).map((name) => [name, written(`out/${name}`)]));
+
+  it("leaves the last narration as it was when ffmpeg fails", () => {
+    narrate({ slides: [say("Good.")] });
+    const good = files();
+    writeFileSync(join(dir, "ffmpeg-fails"), "");
+    const failed = narrate({ slides: [say("Changed.")] });
+    rmSync(join(dir, "ffmpeg-fails"));
+    expect(failed.status).toBe(1);
+    expect(failed.stderr).toContain("ffmpeg failed (3)");
+    expect(files()).toEqual(good);
+  });
+
+  it("ends the voice and removes its files when it is interrupted", async () => {
+    narrate({ slides: [say("Good.")] });
+    const good = files();
+    const run = spawn("bun", [COMMAND, "-", "out"], {
+      ...inside,
+      stdio: ["pipe", "ignore", "ignore"],
+    });
+    run.stdin.end(input({ slides: [say("Hang.")] }));
+    await vi.waitUntil(() => existsSync(join(dir, "hanging")), 10_000);
+    run.kill("SIGTERM");
+    const [, signal] = (await once(run, "exit")) as [number | null, string | null];
+    expect(signal).toBe("SIGTERM");
+    expect(() => process.kill(Number(written("hanging")), 0)).toThrow("ESRCH");
+    expect(readdirSync(cache).filter((name) => name.startsWith("run-"))).toEqual([]);
+    expect(files()).toEqual(good);
+  });
+});
+
+describe("the model's download", () => {
+  const served = (text: string) =>
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response(text)));
+  const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+  const fetched = async (name: string, content: string) => {
+    await using owned = new AsyncDisposableStack();
+    return readFileSync(await download(owned, { name, sha256: sha256(content) }, dir), "utf8");
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps no file but the one this version was built with", async () => {
+    served("tampered");
+    expect(await rejection(fetched("a.bin", "model"))).toContain("is not the file this version");
+    expect(readdirSync(dir).filter((name) => name.includes("a.bin"))).toEqual([]);
+  });
+
+  it("fetches a model once, and another one of the same name anew", async () => {
+    served("model 1");
+    expect(await fetched("b.bin", "model 1")).toBe("model 1");
+    served("model 2");
+    expect(await fetched("b.bin", "model 1")).toBe("model 1");
+    expect(await fetched("b.bin", "model 2")).toBe("model 2");
   });
 });

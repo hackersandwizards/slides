@@ -50,6 +50,10 @@ async function downsamplePrintImages(page: Page): Promise<void> {
   });
 }
 
+/** Whether a site serves the URL, rather than a file of this machine. */
+export const isServed = (url: string) =>
+  URL.canParse(url) && /^https?:$/.test(new URL(url).protocol);
+
 /** Prints a deck's print route to a PDF through Chrome's own print pipeline, one slide per page
  *  with selectable text; a raster PDF stitched from screenshots has no text, takes about a hundred
  *  times as long and ran to 30 MB for a 74-slide deck. Each repo's `export-pdf.ts` resolves the
@@ -67,10 +71,9 @@ export async function renderPdf(
 ): Promise<void> {
   const deck = typeof deckOrTitle === "string" ? { title: deckOrTitle, slideCount } : deckOrTitle;
   // A deck's print route, served: a file:// or other local URL would print whatever file it names.
-  const { protocol } = new URL(url);
-  if (protocol !== "http:" && protocol !== "https:")
+  if (!isServed(url))
     throw new Error(
-      `Cannot print the ${protocol} URL ${url} because PDF export loads a served print route. Pass the route's http or https URL to renderPdf.`,
+      `Cannot print the ${new URL(url).protocol} URL ${url} because PDF export loads a served print route. Pass the route's http or https URL to renderPdf.`,
     );
   const browser = await puppeteer.launch({
     headless: true,
@@ -107,6 +110,11 @@ export async function renderPdf(
   }
 }
 
+/** Whether every chart is drawn and all code highlighted. Runs in the page. */
+export const isDrawn = () =>
+  [...document.querySelectorAll("[data-chart-plot]")].every((box) => box.querySelector("svg")) &&
+  !document.querySelector("[data-code-plain]");
+
 /** Matches slide content whose first fit pass has yet to complete. */
 export const UNFITTED_SLIDE = ".slide-shell > .slide-content:not([data-fitted])";
 
@@ -123,13 +131,7 @@ export async function settlePrintPage(
     throw new Error(
       `HTTP ${res?.status()} from ${url} prevented the print route from loading. Check the route URL and fix any error in the server log.`,
     );
-  await page.waitForFunction(
-    () =>
-      [...document.querySelectorAll("[data-chart-plot]")].every((box) =>
-        box.querySelector("svg"),
-      ) && !document.querySelector("[data-code-plain]"),
-    { timeout: 300_000 },
-  );
+  await page.waitForFunction(isDrawn, { timeout: 300_000 });
   await page.evaluate(() => document.fonts.ready);
   if (!(await page.$(".print-slide")))
     throw new Error(

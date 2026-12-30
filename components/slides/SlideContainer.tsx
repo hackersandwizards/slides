@@ -18,6 +18,8 @@ interface Props {
   children: ReactNode;
   /** The slide's index in its deck, as `data-slide`: what a script driving the deck waits for. */
   index?: number;
+  /** How many slides the deck has, as `data-slides`, for the same script. */
+  count?: number;
   logo?: SlideLogo;
   theme?: "brand-dark";
   confidential?: string;
@@ -179,6 +181,7 @@ const FACES = [inter400, inter500, inter700, mono500, mono700];
 export function SlideContainer({
   children,
   index,
+  count,
   logo,
   theme,
   page,
@@ -200,6 +203,7 @@ export function SlideContainer({
     <div
       className={viewportClassName}
       data-slide={index}
+      data-slides={count}
       lang={lang}
       data-theme={theme ? "dark" : "light"}
       data-hw-night={theme ? "" : undefined}

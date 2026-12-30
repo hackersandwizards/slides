@@ -1,14 +1,12 @@
 #!/usr/bin/env bun
 // slides-video: a narrated deck, live in Chrome under a clock of our own (narrated/clock.js), as a
 // video with its audio, or as a 4:5 PDF, one page per slide, for a carousel.
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import puppeteer from "puppeteer";
-import type { Narration } from "../types/slide";
+import puppeteer, { type Browser } from "puppeteer";
 import { printCarousel } from "./narrated/carousel";
-import { type ClipOptions, clipSlides, clipSpan, readArgs, readFormat } from "./narrated/clip";
-import { ffmpeg } from "./narrated/ffmpeg";
-import { FPS, record } from "./narrated/record";
+import { FPS, type Job, readJob } from "./narrated/clip";
+import { type Owned, publish, runCommand } from "./narrated/command";
+import { record } from "./narrated/record";
+import { startFfmpeg } from "./narrated/tool";
 
 const USAGE = [
   "Usage: slides-video <page url> <narration.json> <out.mp4|out.pdf> [options]",
@@ -19,18 +17,13 @@ const USAGE = [
   "  --slides <3,5,9>      the carousel's slides, as their page counter numbers them",
 ].join("\n");
 
-interface Job {
-  url: string;
-  narration: Narration;
-  /** The folder of narration.json, which its audio is named from. */
-  folder: string;
-  out: string;
-  options: ClipOptions;
-}
-
-export const launch = () =>
-  puppeteer.launch({
+export function launch(owned: Owned): Promise<Browser> {
+  const browser = puppeteer.launch({
     headless: "shell",
+    // `owned` ends it: Puppeteer's own handlers exit before the temporary files are gone.
+    handleSIGINT: false,
+    handleSIGTERM: false,
+    handleSIGHUP: false,
     args: [
       "--use-mock-keychain",
       "--password-store=basic",
@@ -38,76 +31,48 @@ export const launch = () =>
       // An animation Chrome's compositor took over before the clock paused it drew its text up to a
       // pixel off, in some runs and not in others.
       "--disable-threaded-animation",
-      // Without these three, about 1 recording in 190 rounded a corner one brightness level off.
+      // Without these three, about 1 recording in 180 rounded a corner one brightness level off.
       "--run-all-compositor-stages-before-draw",
       "--disable-checker-imaging",
       "--disable-partial-raster",
     ],
   });
+  // Owned from its start, so one that opens while another fails is closed too.
+  owned.defer(async () => {
+    const [opened] = await Promise.allSettled([browser]);
+    if (opened.status === "fulfilled") await opened.value.close();
+  });
+  return browser;
+}
 
-async function makeVideo({ url, narration, folder, out, options }: Job) {
-  const format = readFormat(options.format);
-  const span = clipSpan(narration, options);
-  const [from, to] = [span.from, span.to].map((time) => Math.round(time * FPS));
+type VideoJob = Extract<Job, { audio: string }>;
+
+async function makeVideo(owned: Owned, job: VideoJob, out: string): Promise<void> {
+  const [from, length] = [job.from, job.to - job.from].map((frames) => String(frames / FPS));
   const pictures = ["-f", "image2pipe", "-framerate", String(FPS), "-c:v", "mjpeg", "-i", "-"];
-  const length = String((to - from) / FPS);
-  const sound = ["-ss", String(from / FPS), "-t", length, "-i", resolve(folder, narration.audio)];
+  const sound = ["-ss", from, "-t", length, "-i", job.audio];
   // A JPEG is full range in BT.601's matrix; a player reads a video of this size as BT.709.
   const colour =
     "scale=in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709:flags=bicubic+accurate_rnd+full_chroma_int";
   const video = ["-vf", `${colour},format=yuv420p`, "-c:v", "libx264", "-crf", "18"];
   const tags = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"];
   const audio = ["-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", out];
-  const encoder = ffmpeg([...pictures, ...sound, ...video, ...tags, ...audio]);
-  await record(launch, { url, narration, format, from, to }, encoder.write);
+  const encoder = startFfmpeg(owned, [...pictures, ...sound, ...video, ...tags, ...audio]);
+  // An encoder that fails ends the recording at once.
+  await Promise.race([record(() => launch(owned), job, encoder.write), encoder.ended]);
   await encoder.done();
-  return `${format}, ${length} s`;
 }
 
-async function makeCarousel({ url, narration, out, options }: Job) {
-  if (options.format && options.format !== "4:5")
-    throw new Error("A carousel is always 4:5. Leave out --format.");
-  const slides = clipSlides(narration, options);
-  const browser = await launch();
-  try {
-    await printCarousel(browser, url, { slides, out });
-  } finally {
-    await browser.close();
-  }
-  return `${slides.length} pages`;
+async function run(args: string[], owned: Owned): Promise<string> {
+  const job = readJob(args, USAGE);
+  await publish(owned, [job.out], async ([part]) =>
+    "audio" in job
+      ? makeVideo(owned, job, part)
+      : printCarousel(await launch(owned), job.url, { slides: job.slides, out: part }),
+  );
+  const made =
+    "audio" in job ? `${job.format}, ${(job.to - job.from) / FPS} s` : `${job.slides.length} pages`;
+  return `Wrote ${job.out}: ${made}`;
 }
 
-function readNarration(file: string): Narration {
-  const narration = JSON.parse(readFileSync(file, "utf8")) as Narration;
-  if (!narration.slides?.length)
-    throw new Error(`${file} is no narration. Pass the narration.json slides-narrate wrote.`);
-  return narration;
-}
-
-async function run(args: string[]): Promise<void> {
-  const { values: options, positionals } = readArgs(args);
-  const [url, file, out, ...rest] = positionals;
-  const kind = /\.(mp4|pdf)$/.exec(out ?? "")?.[1];
-  if (!kind || rest.length || !URL.canParse(url)) throw new Error(USAGE);
-  const pdf = kind === "pdf";
-  if (options.slides !== undefined && !pdf)
-    throw new Error(
-      "--slides picks a carousel's pages. Cut a video with --chapter, or --from and --to.",
-    );
-  const narration = readNarration(file);
-  const job = { url, narration, folder: dirname(file), out, options };
-  const made = await (pdf ? makeCarousel : makeVideo)(job);
-  console.log(`Wrote ${out}: ${made}`);
-}
-
-if (import.meta.main) {
-  const args = process.argv.slice(2);
-  if (args.includes("--help")) {
-    console.log(USAGE);
-    process.exit(0);
-  }
-  await run(args).catch((error: Error) => {
-    console.error(`slides-video: ${error.message}`);
-    process.exit(1);
-  });
-}
+if (import.meta.main) await runCommand("slides-video", USAGE, run);

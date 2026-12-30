@@ -1,6 +1,6 @@
 import type { Browser } from "puppeteer";
 import type { NarratedSlide } from "../../types/slide";
-import { FRAME_SIZE, fitCaption, setCaption, setNight } from "./frame";
+import { FRAME_SIZE, fitCaption, setCaption, setNight, styleCaptions } from "./frame";
 import { openStage, stageSlide } from "./stage";
 
 const spoken = ({ cues }: NarratedSlide) => cues.map(({ text }) => text).join(" ");
@@ -13,7 +13,7 @@ export async function printCarousel(
   { slides, out }: { slides: NarratedSlide[]; out: string },
 ): Promise<void> {
   const page = await openStage(browser, url, "4:5");
-  await fitCaption(page, slides.map(spoken));
+  await styleCaptions(page, await fitCaption(page, slides.map(spoken)));
   for (const narrated of slides) {
     const { frame, night } = await stageSlide(page, url, {
       slide: narrated.slide,

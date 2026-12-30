@@ -10,32 +10,35 @@ export interface NarrationChapter {
   /** The index of its first spoken slide in the deck. */
   slide: number;
   start: number;
-  duration: number;
+  /** Where the next chapter starts, or the audio ends. */
+  end: number;
 }
 
-/** The sentence with each word of `pronunciations` as the voice should read it, whole words only,
+/** Gives a sentence each word of `pronunciations` as the voice should read it, whole words only,
  *  so `MCP` leaves `MCPs` to an entry of its own. */
-function pronounce(text: string, pronunciations: Record<string, string>): string {
+function pronouncer(pronunciations: Record<string, string>): (text: string) => string {
   const words = Object.keys(pronunciations)
     .filter(Boolean)
     .sort((a, b) => b.length - a.length)
     .map((word) => word.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"));
-  if (!words.length) return text;
+  if (!words.length) return (text) => text;
   const whole = new RegExp(`(^|[^\\p{L}\\p{N}])(${words.join("|")})(?![\\p{L}\\p{N}])`, "gu");
-  return text.replace(whole, (_, before: string, word: string) => before + pronunciations[word]);
+  return (text) =>
+    text.replace(whole, (_, before: string, word: string) => before + pronunciations[word]);
 }
 
-/** What a deck says: its slides that hold a spoken sentence, in order. The chapter of a slide
+/** What a deck says: its slides that hold a spoken sentence, in order, each sentence on one line. The chapter of a slide
  *  without one, such as a divider, opens at the next that has one. */
 export function narrationScript(deck: Presentation): ScriptSlide[] {
   const script: ScriptSlide[] = [];
+  const pronounce = pronouncer(deck.pronunciations ?? {});
   let chapter: string | undefined;
   deck.slides.forEach((slide, index) => {
     chapter = slide.chapter ?? chapter;
-    const lines = (slide.say ?? []).map((line) => line.trim()).filter(Boolean);
+    const lines = (slide.say ?? []).map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean);
     if (!lines.length) return;
     const cues = lines.map((text) => {
-      const spoken = pronounce(text, deck.pronunciations ?? {});
+      const spoken = pronounce(text);
       return spoken === text ? { text } : { text, spoken };
     });
     script.push({ slide: index, ...(chapter ? { chapter } : {}), cues });
@@ -65,7 +68,7 @@ export function narrationChapters(narration: Narration): NarrationChapter[] {
   );
   return opening.map((chapter, i) => ({
     ...chapter,
-    duration: (opening[i + 1]?.start ?? narration.duration) - chapter.start,
+    end: opening[i + 1]?.start ?? narration.duration,
   }));
 }
 

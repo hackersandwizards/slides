@@ -9,6 +9,7 @@
 
 import json
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -25,7 +26,7 @@ for number, clip in enumerate(job["clips"], 1):
         clip["text"], voice=voice, lang="en-gb" if voice[0] == "b" else "en-us"
     )
     out = Path(clip["out"])
-    part = out.with_suffix(".part")
+    part = Path(tempfile.gettempdir()) / out.name
     part.write_bytes((np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes())
     # Only a whole clip gets its name, so a run cut short speaks on from here.
     part.rename(out)

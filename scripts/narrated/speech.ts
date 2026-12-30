@@ -1,7 +1,10 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { type Owned, publish } from "./command";
+import { startTool } from "./tool";
 
 /** The clips' samples a second: Kokoro's own rate, 16-bit mono. */
 export const SAMPLE_RATE = 24_000;
@@ -30,64 +33,54 @@ function cacheDir(): string {
   return dir;
 }
 
-async function download(file: typeof MODEL, dir: string): Promise<string> {
-  const path = join(dir, file.name);
+/** The file as this version was built with it. Its digest is in its name, so one that is there is
+ *  the right one. */
+export async function download(owned: Owned, { name, sha256: digest }: typeof MODEL, dir: string) {
+  const path = join(dir, `${digest.slice(0, 16)}-${name}`);
   if (existsSync(path)) return path;
-  console.error(`Fetching ${file.name} once, into ${dir}`);
-  const response = await fetch(RELEASE + file.name);
-  if (!response.ok) throw new Error(`HTTP ${response.status} for ${RELEASE}${file.name}`);
+  console.error(`Fetching ${name} once, into ${dir}`);
+  const response = await fetch(RELEASE + name);
+  if (!response.ok) throw new Error(`HTTP ${response.status} for ${RELEASE}${name}`);
   const data = new Uint8Array(await response.arrayBuffer());
-  if (sha256(data) !== file.sha256)
+  if (sha256(data) !== digest)
     throw new Error(
-      `${RELEASE}${file.name} is not the file this version was built with, so it was not kept. Run the command again; if it stays, the release changed and scripts/narrated/speech.ts needs its new checksum after a review.`,
+      `${RELEASE}${name} is not the file this version was built with, so it was not kept. Run the command again; if it stays, the release changed and scripts/narrated/speech.ts needs its new checksum after a review.`,
     );
-  writeFileSync(`${path}.part`, data);
-  renameSync(`${path}.part`, path);
+  await publish(owned, [path], ([part]) => writeFile(part, data));
   return path;
-}
-
-function runSpeaker(job: object): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const child = spawn("uv", ["run", "--quiet", "--locked", "--script", SPEAKER], {
-      stdio: ["pipe", "inherit", "inherit"],
-    });
-    child.on("error", (cause) =>
-      reject(
-        new Error("uv did not start. Install it (https://docs.astral.sh/uv/) and run again.", {
-          cause,
-        }),
-      ),
-    );
-    child.on("close", (code) =>
-      code === 0 ? resolve() : reject(new Error("The voice did not speak every sentence.")),
-    );
-    child.stdin.on("error", () => undefined);
-    child.stdin.end(JSON.stringify(job));
-  });
 }
 
 /** Each sentence as a PCM clip, spoken only where the cache holds none for this voice and text. */
 export async function speak(
+  owned: Owned,
   sentences: string[],
   voice: string,
 ): Promise<{ clips: Buffer[]; spoken: number }> {
   const dir = cacheDir();
   // The speaker's own text and lock name the package versions, so a raise speaks anew.
   const versions = [SPEAKER, `${SPEAKER}.lock`].map((path) => sha256(readFileSync(path)));
-  const wanted = sentences.map((text) => ({
-    text,
-    out: join(
-      dir,
-      "clips",
-      `${sha256(JSON.stringify([MODEL.sha256, VOICES.sha256, versions, voice, text]))}.pcm`,
-    ),
-  }));
+  const wanted = sentences.map((text) => {
+    const key = sha256(JSON.stringify([MODEL.sha256, VOICES.sha256, versions, voice, text]));
+    return { text, out: join(dir, "clips", `${key}.pcm`) };
+  });
   const absent = wanted.filter(({ out }) => !existsSync(out));
   const missing = [...new Map(absent.map((clip) => [clip.out, clip])).values()];
   if (missing.length) {
-    const model = await download(MODEL, dir);
-    const voices = await download(VOICES, dir);
-    await runSpeaker({ model, voices, voice, clips: missing });
+    const model = await download(owned, MODEL, dir);
+    const voices = await download(owned, VOICES, dir);
+    // What Python and the speaker write on the way, gone with the run.
+    const temporary = mkdtempSync(join(dir, "run-"));
+    owned.defer(() => rmSync(temporary, { recursive: true, force: true }));
+    const speaker = startTool(owned, ["uv", "run", "--quiet", "--locked", "--script", SPEAKER], {
+      install: "Install it (https://docs.astral.sh/uv/) and run again.",
+      env: {
+        TMPDIR: temporary,
+        UV_CACHE_DIR: join(dir, "uv"),
+        UV_PYTHON_INSTALL_DIR: join(dir, "python"),
+      },
+    });
+    await speaker.write(JSON.stringify({ model, voices, voice, clips: missing }));
+    await speaker.done();
   }
   return { clips: wanted.map(({ out }) => readFileSync(out)), spoken: missing.length };
 }

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import type { Browser, Frame, Page } from "puppeteer";
+import { UNFITTED_SLIDE, isDrawn } from "../render-pdf";
 import { type Format, FRAME_SIZE, addFrame, openSheet } from "./frame";
 
 interface SlidesClock {
@@ -64,17 +65,25 @@ async function goTo(deck: Frame, slide: number, revealed = false): Promise<void>
     );
 }
 
-/** Waits until what a slide loads is there: pictures, faces, highlighted code, a chart's drawing
- *  and its videos' first frames. */
-const loaded = (deck: Frame) =>
-  deck.evaluate(async () => {
-    const { settle, realFrame } = window.slidesClock;
-    const drawn = () =>
-      [...document.querySelectorAll("[data-chart-plot]")].every((box) =>
-        box.querySelector("svg"),
-      ) && !document.querySelector("[data-code-plain]");
-    // Two frames for the fit guard, which refits on its ResizeObserver.
-    for (let frames = 0; frames < 2 || (!drawn() && frames < 600); frames++) await realFrame();
+/** How long a slide may take to draw, in ms. */
+const DRAW_LIMIT = 60_000;
+
+/** Waits until a slide stands: fitted, which its page does once it hydrated, its charts drawn, its
+ *  code highlighted, its pictures, faces and videos loaded. */
+async function loaded(deck: Frame): Promise<void> {
+  const frame = () => deck.evaluate(() => window.slidesClock.realFrame().then(() => undefined));
+  // Two frames for the fit guard, which refits on its ResizeObserver.
+  await frame();
+  await frame();
+  const until = Date.now() + DRAW_LIMIT;
+  while ((await deck.$(UNFITTED_SLIDE)) || !(await deck.evaluate(isDrawn))) {
+    if (Date.now() > until)
+      throw new Error(
+        `The slide at ${deck.url()} is not drawn after ${DRAW_LIMIT / 1000} s. Open it in a browser and fix the error its console shows.`,
+      );
+    await frame();
+  }
+  await deck.evaluate(async () => {
     const pictures = [...document.images].filter((img) => img.checkVisibility() && img.src);
     // A frame further down the sheet lies outside the window, where a lazy picture never loads.
     for (const img of pictures) img.loading = "eager";
@@ -94,8 +103,9 @@ const loaded = (deck: Frame) =>
       }),
     );
     await document.fonts.ready;
-    await settle();
+    await window.slidesClock.settle();
   });
+}
 
 /** How often the arrow key steps the slide on show before it would leave it. */
 const countSteps = (deck: Frame) =>
@@ -114,18 +124,19 @@ export interface StagedSlide {
   night: boolean;
 }
 
-/** Loads the deck in a new frame of the sheet and shows a slide there with every step open. */
+/** Loads the deck in a new frame of the sheet and shows a slide there, `revealed` with every step
+ *  open. */
 export async function stageSlide(
   page: Page,
   url: string,
   { slide, format, revealed = false }: { slide: number; format: Format; revealed?: boolean },
 ): Promise<StagedSlide> {
-  const frame = await addFrame(page, url, format);
+  const address = new URL(url);
+  if (revealed) address.searchParams.set("revealed", "");
+  const frame = await addFrame(page, address.href, format);
   const element = (await page.$$(".frame iframe"))[frame];
   const deck = await element.contentFrame();
   await deck.addStyleTag({ content: HIDDEN });
-  // Away first, since a slide the page opened on is not reached revealed.
-  if (revealed) await goTo(deck, slide === 0 ? 1 : 0, revealed);
   await goTo(deck, slide, revealed);
   await loaded(deck);
   const night = await deck.evaluate(
@@ -134,11 +145,24 @@ export async function stageSlide(
   return { frame, deck, night };
 }
 
+/** Leaves the slide, so that going to it mounts it anew. A deck of one slide has no other: its page
+ *  loads again, and the slide stands without its entrance, as for a reader who opens the page. */
+async function leave(deck: Frame, url: string, slide: number): Promise<void> {
+  const slides = await deck.$eval("[data-slides]", (el) => Number(el.getAttribute("data-slides")));
+  if (slides > 1) return goTo(deck, slide === 0 ? 1 : slide - 1);
+  await deck.goto(url);
+  await deck.addStyleTag({ content: HIDDEN });
+}
+
 /** Rehearses the staged slide, which loads it and counts its reveal steps, then stops the clock and
  *  opens the slide anew: its entrance stands at its first moment. */
-export async function holdAtEntrance({ deck }: StagedSlide, slide: number): Promise<number> {
+export async function holdAtEntrance(
+  { deck }: StagedSlide,
+  url: string,
+  slide: number,
+): Promise<number> {
   const steps = await countSteps(deck);
-  await goTo(deck, slide === 0 ? 1 : slide - 1);
+  await leave(deck, url, slide);
   await loaded(deck);
   await deck.evaluate(() => window.slidesClock.hold());
   await goTo(deck, slide);

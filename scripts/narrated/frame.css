@@ -50,13 +50,13 @@ body {
 .caption {
   flex: 1;
   min-height: 0;
-  margin: 0;
-  padding: 3rem calc(var(--slide-side) * var(--frame-scale)) 2rem;
+  margin: 3rem calc(var(--slide-side) * var(--frame-scale)) 2rem;
   font-family: var(--type-lead-family);
   font-size: calc(var(--text-body) * var(--slide-stage) * var(--caption-step, 2));
   font-weight: var(--type-lead-weight);
   line-height: var(--type-h4-line-height);
   text-wrap: pretty;
+  overflow-wrap: var(--caption-wrap, normal);
 }
 
 .frame:not([data-format="4:5"]) .caption {

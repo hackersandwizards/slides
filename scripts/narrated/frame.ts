@@ -81,30 +81,49 @@ export const setNight = (page: Page, frame: number, night: boolean) =>
     night,
   );
 
-/** Sets every caption of the output at one size, the largest of the slide's text steps at which
- *  the longest of `texts` fits under the slide. */
-export async function fitCaption(page: Page, texts: string[]): Promise<void> {
-  const fits = await page.evaluate((all) => {
-    const probe = document.createElement("section");
-    probe.className = "frame";
-    probe.dataset.format = "4:5";
-    const slide = document.createElement("iframe");
-    const caption = document.createElement("p");
-    caption.className = "caption";
-    probe.append(slide, caption);
-    document.body.append(probe);
-    const fit = [2.5, 2, 1.5, 1.25, 1].find((step) => {
-      document.documentElement.style.setProperty("--caption-step", String(step));
-      return all.every((text) => {
-        caption.textContent = text;
-        return caption.scrollHeight <= caption.clientHeight;
-      });
-    });
-    probe.remove();
-    return fit !== undefined;
-  }, texts);
-  if (!fits)
-    throw new Error(
-      "A caption is too long for the space under the slide at the slide's body size. Split the sentence in say, or give the slide fewer sentences for a carousel.",
-    );
+/** One look for every caption of an output: its step of the slide's text size, and whether a word
+ *  wider than the caption breaks. */
+export interface CaptionStyle {
+  step: number;
+  wrap: "normal" | "anywhere";
 }
+
+/** The largest of the slide's text steps at which each of `texts` fits under the slide; words
+ *  break only where no step holds the longest whole. */
+export async function fitCaption(page: Page, texts: string[]): Promise<CaptionStyle> {
+  const probe = await addFrame(page, "about:blank", "4:5");
+  for (const wrap of ["normal", "anywhere"] as const)
+    for (const step of [2.5, 2, 1.5, 1.25, 1]) {
+      await styleCaptions(page, { step, wrap });
+      const fits = await page.evaluate(
+        (n, all) => {
+          const caption = document.querySelectorAll(".caption")[n];
+          return all.every((text) => {
+            caption.textContent = text;
+            return (
+              caption.scrollHeight <= caption.clientHeight &&
+              caption.scrollWidth <= caption.clientWidth
+            );
+          });
+        },
+        probe,
+        texts,
+      );
+      if (!fits) continue;
+      await page.evaluate((n) => document.querySelectorAll(".frame")[n].remove(), probe);
+      return { step, wrap };
+    }
+  throw new Error(
+    "A caption is too long for the space under the slide at the slide's body size. Split the sentence in say, or give the slide fewer sentences for a carousel.",
+  );
+}
+
+export const styleCaptions = (page: Page, { step, wrap }: CaptionStyle) =>
+  page.evaluate(
+    (size, breaking) => {
+      document.documentElement.style.setProperty("--caption-step", String(size));
+      document.documentElement.style.setProperty("--caption-wrap", breaking);
+    },
+    step,
+    wrap,
+  );

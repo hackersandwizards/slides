@@ -72,10 +72,12 @@ What each folder and module of the engine holds. The import layers and the publi
   the PNG contact sheets.
 - `scripts/narrate.ts` is `slides-narrate`: `narrated/speech.ts` keeps the model and the clips and runs
   `narrate-speak.py`, which speaks with Kokoro under its lock file, `narrated/timeline.ts` lays the
-  clips and reads the times off them, and `narrated/ffmpeg.ts` encodes.
-- `scripts/video.ts` is `slides-video`: `narrated/clip.ts` reads which part to show,
-  `narrated/stage.ts` opens the deck's page and moves it to a slide, found by the `data-slide` that
-  `SlideContainer` writes, `narrated/clock.js` stops the page's time and moves it, and
+  clips and reads the times off them. `slides-narrate` and `slides-video` share `narrated/command.ts`,
+  which ends whatever a run started and names its files once they are whole, `narrated/tool.ts`, which
+  runs `uv` and `ffmpeg`, and `narrated/input.ts`, which checks the deck and the `Narration`.
+- `scripts/video.ts` is `slides-video`: `narrated/clip.ts` reads the command line,
+  `narrated/stage.ts` opens the deck's page and moves it to a slide, found by the `data-slide` and
+  `data-slides` that `SlideContainer` writes, `narrated/clock.js` stops the page's time and moves it, and
   `narrated/record.ts` takes the frames. `narrated/frame.ts` and `frame.css` draw the 4:5 frame, for
   the video and for `narrated/carousel.ts`, which prints the PDF. `test/pages/video.test.ts` films
   the specimen deck in the catalog's `DeckView` story.

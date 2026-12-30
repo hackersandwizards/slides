@@ -1,29 +1,20 @@
 import type { Browser, Frame, Page } from "puppeteer";
 import { narrationAt, revealTimes } from "../../lib/narration";
-import type { NarratedSlide, Narration } from "../../types/slide";
-import { type Format, fitCaption, setCaption, setNight } from "./frame";
+import type { NarratedSlide } from "../../types/slide";
+import { FPS, type Recording, frameAt, slidesIn } from "./clip";
+import { type CaptionStyle, fitCaption, setCaption, setNight, styleCaptions } from "./frame";
 import { holdAtEntrance, openStage, stageSlide } from "./stage";
 
-export const FPS = 30;
 /** Browsers recording side by side, each a slide at a time. */
 const BROWSERS = 4;
-
-export interface Recording {
-  url: string;
-  narration: Narration;
-  format: Format;
-  /** The first frame of the clip and the first after it, counted over the whole narration. */
-  from: number;
-  to: number;
-}
+/** The slides held in memory at most, those being recorded included. */
+const AHEAD = 2 * BROWSERS;
 
 /** A picture and how many frames it stands. */
 interface Shot {
   image: Uint8Array;
   frames: number;
 }
-
-const firstFrame = (seconds: number) => Math.round(seconds * FPS);
 
 /** Steps the slide `presses` times and moves its clock on. True where it may look different. */
 const advance = (deck: Frame, ms: number, presses: number) =>
@@ -46,12 +37,12 @@ async function recordSlide(
   const { slide, start, end } = narrated;
   const staged = await stageSlide(page, url, { slide, format });
   await setNight(page, staged.frame, staged.night);
-  const presses = revealTimes(narrated, await holdAtEntrance(staged, slide)).map(firstFrame);
-  const first = firstFrame(start);
+  const presses = revealTimes(narrated, await holdAtEntrance(staged, url, slide)).map(frameAt);
+  const first = frameAt(start);
   const shots: Shot[] = [];
   let caption = "";
   let dirty = true;
-  for (let frame = first; frame < Math.min(to, firstFrame(end)); frame++) {
+  for (let frame = first; frame < Math.min(to, frameAt(end)); frame++) {
     const pressed = presses.filter((at) => at === frame).length;
     const moved = await advance(staged.deck, ((frame - first) * 1000) / FPS, pressed);
     const { text } = narrationAt(narration, Math.max(start, frame / FPS)).cue;
@@ -69,39 +60,43 @@ async function recordSlide(
 }
 
 /** Hands on every frame of the clip in order, as JPEG. The slides are recorded side by side, each
- *  in a browser of its own: the tabs of one browser wait for each other to be drawn. */
+ *  in a browser of its own: the tabs of one browser wait for each other to be drawn. Whoever
+ *  opened the browsers closes them. */
 export async function record(
-  launch: () => Promise<Browser>,
+  open: () => Promise<Browser>,
   recording: Recording,
   write: (image: Uint8Array) => Promise<void>,
 ): Promise<void> {
-  const { narration, format, from, to, url } = recording;
-  const slides = narration.slides.filter(
-    ({ start, end }) => firstFrame(start) < to && firstFrame(end) > from,
-  );
-  const captions = slides.flatMap(({ cues }) => cues.map(({ text }) => text));
-  const recorded = slides.map(() => Promise.withResolvers<Shot[]>());
+  const { narration, format, url } = recording;
+  const parts = slidesIn(narration, recording).map((slide) => ({
+    slide,
+    recorded: Promise.withResolvers<Shot[]>(),
+    written: Promise.withResolvers<void>(),
+  }));
+  const captions = parts.flatMap(({ slide }) => slide.cues.map(({ text }) => text));
+  let fitted: Promise<CaptionStyle> | undefined;
   let next = 0;
-  const work = async (browser: Browser) => {
-    while (next < slides.length) {
+  const work = async () => {
+    const browser = await open();
+    while (next < parts.length) {
       const i = next++;
+      await parts[i - AHEAD]?.written.promise;
       const page = await openStage(browser, url, format);
-      if (format === "4:5") await fitCaption(page, captions);
-      recorded[i].resolve(await recordSlide(page, recording, slides[i]));
+      if (format === "4:5")
+        await styleCaptions(page, await (fitted ??= fitCaption(page, captions)));
+      parts[i].recorded.resolve(await recordSlide(page, recording, parts[i].slide));
       await page.close();
     }
   };
   const writeAll = async () => {
-    for (const { promise } of recorded)
-      for (const { image, frames } of await promise)
-        for (let i = 0; i < frames; i++) await write(image);
+    for (const { recorded, written } of parts) {
+      const shots = await recorded.promise;
+      for (const { image, frames } of shots) for (let i = 0; i < frames; i++) await write(image);
+      // The promise lives as long as the clip: emptied, it holds no picture.
+      shots.length = 0;
+      written.resolve();
+    }
   };
-  const browsers = await Promise.all(
-    Array.from({ length: Math.min(BROWSERS, slides.length) }, launch),
-  );
-  try {
-    await Promise.all([...browsers.map(work), writeAll()]);
-  } finally {
-    await Promise.all(browsers.map((browser) => browser.close()));
-  }
+  const workers = Array.from({ length: Math.min(BROWSERS, parts.length) }, work);
+  await Promise.all([...workers, writeAll()]);
 }

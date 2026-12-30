@@ -69,6 +69,12 @@ it("scripts the spoken slides, with pronunciations and a divider's chapter on th
   ]);
 });
 
+// A blank line would end the sentence's caption early in the WebVTT file.
+it("puts a sentence written over several lines on one", () => {
+  const written: Presentation = { ...deck, slides: [slide({ say: ["One\n\n  two."] })] };
+  expect(narrationScript(written)).toEqual([{ slide: 0, cues: [{ text: "One two." }] }]);
+});
+
 describe("staleSlides", () => {
   const edited = (index: number, fields: Partial<Slide>): Presentation => ({
     ...deck,
@@ -94,8 +100,8 @@ describe("staleSlides", () => {
 
 it("ends a chapter where the next starts, and the last with the audio", () => {
   expect(narrationChapters(narration)).toEqual([
-    { title: "Why now", slide: 2, start: 4, duration: 3 },
-    { title: "What next", slide: 4, start: 7, duration: 3 },
+    { title: "Why now", slide: 2, start: 4, end: 7 },
+    { title: "What next", slide: 4, start: 7, end: 10 },
   ]);
 });
 
