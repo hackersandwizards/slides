@@ -20,7 +20,7 @@ const behaviour = () => import("@hackersandwizards/brand/elements/behaviour.ts")
 function placeToasts() {
   const toasts = document.querySelector<HTMLElement>(".hw-toasts");
   const bar = document.querySelector(".hw-player-bar")?.getBoundingClientRect();
-  if (!toasts || !bar) return;
+  if (!toasts?.hasChildNodes() || !bar) return;
   const lift = (by: number) => toasts.style.setProperty("--hw-toast-offset", `${by}px`);
   lift(0);
   if (toasts.getBoundingClientRect().top >= bar.bottom) return;
@@ -50,16 +50,19 @@ function useProblem(player: NarratedPlayer, problem: PlayerState["problem"]) {
   }, [player, problem]);
 }
 
-/** Keeps an open toast clear of the controls when the window, the player or the caption changes. */
+/** Keeps an open toast clear of the controls when the window, the player or the caption changes,
+ *  and when the controls scroll with the page or with a player that fills the screen. */
 function useClearToasts(root: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     const observer = new ResizeObserver(placeToasts);
     const parts = ".hw-player-body, .hw-player-caption, .hw-player-bar";
     root.current?.querySelectorAll(parts).forEach((part) => observer.observe(part));
     addEventListener("resize", placeToasts);
+    addEventListener("scroll", placeToasts, { capture: true, passive: true });
     return () => {
       observer.disconnect();
       removeEventListener("resize", placeToasts);
+      removeEventListener("scroll", placeToasts, { capture: true });
     };
   }, [root]);
 }

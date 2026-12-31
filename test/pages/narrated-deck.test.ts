@@ -345,6 +345,30 @@ it.each(failing)(
 );
 
 it(
+  "keeps a toast clear of the controls while a low window scrolls, in full screen too",
+  async () => {
+    const page = await open("?t=14", failing[1].prepare);
+    await stands(page, "39 140 0 4");
+    await page.setViewport({ width: 844, height: 390 });
+    await page.click(PLAY);
+    await page.waitForSelector(".hw-toast[data-tone=error]");
+    const scrolled = async (query: string) => {
+      for (const by of [60, 90, 120]) {
+        await page.$eval(query, (box, top) => box.scrollBy(0, top), by);
+        await toastIsClear(page);
+      }
+      return page.$eval(query, (box) => box.scrollTop);
+    };
+    expect(await scrolled(".slide-story")).toBeGreaterThan(200);
+    await page.keyboard.press("f");
+    await page.waitForFunction(() => document.fullscreenElement?.querySelector(".hw-toast"));
+    expect(await scrolled(".hw-player")).toBeGreaterThan(200);
+    await page.done();
+  },
+  limit(30_000),
+);
+
+it(
   "shows the first slide without JavaScript, and asks for no sound before a click",
   async () => {
     const page = await open("", (p) => p.setJavaScriptEnabled(false));
