@@ -8,6 +8,10 @@
     height: var(--slide-layout-border);
   }
 
+  /* Half a phone's tile and the gap in front of it. */
+  .slide-flow {
+    --slide-arrow-inset: calc(var(--spacing) * 6.5);
+  }
   .slide-flow-step {
     padding-inline: var(--spacing);
   }

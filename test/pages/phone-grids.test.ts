@@ -108,6 +108,27 @@ it.each(["profiles-slide/specimen", "profiles-slide/specimen2"])(
   limit(60_000),
 );
 
+// A step's line once ran on past its arrowhead's tip into the next tile.
+it.each([1280, 390])(
+  "ends every line of a flow inside its arrowhead at %i px",
+  async (width) => {
+    const page = await open("content-slide/visual-flow", width);
+    const past = await page.$$eval(".slide-flow-link", (links) =>
+      links.map((link) => {
+        const [line, head] = [...link.children].map((part) => part.getBoundingClientRect());
+        return (
+          window.requireProbeValue(line, "line").right -
+          window.requireProbeValue(head, "arrowhead").right
+        );
+      }),
+    );
+    await page.close();
+    expect(past.length).toBeGreaterThan(0);
+    expect(past.filter((px) => px >= 0)).toEqual([]);
+  },
+  limit(60_000),
+);
+
 // Three defects consumers found: a card title of one long word ran 100 px out
 // of its card, a timeline's columns left 85 px for a title on a phone, and a trend marked at its
 // first point set the point's name on the value axis while its last category lost a digit.

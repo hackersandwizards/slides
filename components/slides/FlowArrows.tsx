@@ -61,7 +61,8 @@ export function FlowLinks({
             className={`absolute ${mid} h-1 -translate-y-1/2`}
             style={{
               left: centre(i),
-              right: `${100 - ((i + 1.5) / count) * 100}%`,
+              // Up to inside the arrowhead, as the PowerPoint export draws it, never past its tip.
+              right: `calc(${100 - ((i + 1.5) / count) * 100}% + var(--slide-arrow-inset) + 1rem)`,
               background: VISUAL_MUTED,
             }}
           />
