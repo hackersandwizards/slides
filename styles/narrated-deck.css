@@ -23,7 +23,7 @@
 
 @layer base {
   /* The player fills the window. Under a header a consumer gives the player's row the rest of it
-     and sets 0px. */
+     and sets 0px, and drops the header below 30rem of height, where the slide takes it all. */
   :root {
     --hw-player-height: 100dvh;
   }

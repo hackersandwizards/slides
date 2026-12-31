@@ -164,7 +164,9 @@ const deck = narratedDeck(hello, narration, { basePath: "/hello", audio: "/hello
   origin. It moves there without loading another document.
 - `data-theme="dark"` on the page turns the player to night; the slides keep their own.
 - The player fills the window. Under a header, give its row the rest of the height and set
-  `--hw-player-height: 0px`.
+  `--hw-player-height: 0px`. Hide the header in a window lower than 30rem, such as a phone held
+  sideways (`@media (height < 30rem)`): there the slide fills the window, and the controls, which lie
+  over it, go while it plays. A tap on the slide or beside it pauses and brings them back.
 - The audio needs a host that answers byte ranges, or seeking does not work. `?t=47.5` opens the
   page at that second.
 

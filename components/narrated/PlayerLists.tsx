@@ -127,7 +127,7 @@ export function PlayerTranscript({ player, state, open }: Props) {
                 aria-current={index === state.line && !state.ended ? "true" : undefined}
                 onClick={() => player.seek(cue.at)}
               >
-                <span>{parts.map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part))}</span>{" "}
+                <span>{parts.map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part))}</span>
                 {hit && <span className="hw-nav-count">{formatDuration(cue.at * 1000)}</span>}
               </button>
             </li>

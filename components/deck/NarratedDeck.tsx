@@ -15,7 +15,8 @@ import { PlayerRange } from "../narrated/PlayerRange";
 const behaviour = () => import("@hackersandwizards/brand/elements/behaviour.ts");
 
 /** Stands the toasts at the window's lower edge, above the caption and the controls where they
- *  would cover them there. */
+ *  would cover them there. In a low window the caption sinks while the controls are away: the room
+ *  for both stays free, so nothing moves as they come back. */
 function placeToasts() {
   const toasts = document.querySelector<HTMLElement>(".hw-toasts");
   const bar = document.querySelector(".hw-player-bar")?.getBoundingClientRect();
@@ -23,16 +24,13 @@ function placeToasts() {
   const lift = (by: number) => toasts.style.setProperty("--hw-toast-offset", `${by}px`);
   lift(0);
   if (toasts.getBoundingClientRect().top >= bar.bottom) return;
-  const caption = document.querySelector(".hw-player-caption:not([hidden])");
-  lift(innerHeight - (caption?.getBoundingClientRect() ?? bar).top);
+  const caption = document.querySelector<HTMLElement>(".hw-player-caption");
+  lift(innerHeight - bar.top + (caption?.offsetHeight ?? 0));
 }
 
-/** Shows a toast, inside the player while that fills the screen, where the page's own region is
- *  not drawn. */
 async function say(...message: Parameters<Awaited<ReturnType<typeof behaviour>>["toast"]>) {
   const { toast } = await behaviour();
   const shown = toast(...message);
-  if (shown.parentElement) document.fullscreenElement?.append(shown.parentElement);
   placeToasts();
   return shown;
 }
@@ -52,13 +50,18 @@ function useProblem(player: NarratedPlayer, problem: PlayerState["problem"]) {
   }, [player, problem]);
 }
 
-/** Keeps an open toast clear of the controls when the window or the caption changes. */
-function useClearToasts(captions: boolean) {
+/** Keeps an open toast clear of the controls when the window, the player or the caption changes. */
+function useClearToasts(root: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
-    placeToasts();
+    const observer = new ResizeObserver(placeToasts);
+    const parts = ".hw-player-body, .hw-player-caption, .hw-player-bar";
+    root.current?.querySelectorAll(parts).forEach((part) => observer.observe(part));
     addEventListener("resize", placeToasts);
-    return () => removeEventListener("resize", placeToasts);
-  }, [captions]);
+    return () => {
+      observer.disconnect();
+      removeEventListener("resize", placeToasts);
+    };
+  }, [root]);
 }
 
 /** The width from which a list stands on each side of the slide (brand's `elements/player.css`). */
@@ -169,7 +172,11 @@ function Stage({ player, state, actions }: PartProps) {
   useNarration(player, frame, actions);
   useNextPictures(player, state.slide);
   return (
-    <div className="hw-player-stage">
+    // The strip beside the slide plays and pauses as the slide does; the keys do it for a keyboard.
+    <div
+      className="hw-player-stage"
+      onClick={(event) => event.target === event.currentTarget && actions.toggle()}
+    >
       <div className="hw-player-slide">
         <div className="narrated-slide" style={{ visibility: state.ended ? "hidden" : undefined }}>
           <iframe
@@ -205,7 +212,7 @@ export function NarratedDeck(deck: NarratedDeckProps) {
     full: () => toggleFullscreen(root.current),
   }));
   useProblem(player, state.problem);
-  useClearToasts(state.captions);
+  useClearToasts(root);
   useKeptFocus(root, state.ended);
 
   const part = { player, state };
@@ -215,6 +222,7 @@ export function NarratedDeck(deck: NarratedDeckProps) {
         ref={root}
         className="hw-player"
         data-sticky
+        data-playing={(state.playing && !state.ended) || undefined}
         role="region"
         lang="en"
         aria-label={deck.name}

@@ -229,6 +229,73 @@ const toastIsClear = (page: Page) =>
     { timeout: 3000 },
   );
 
+it(
+  "plays and pauses on a tap in a phone held sideways, on no control it hides",
+  async () => {
+    const page = await open("?t=14", (p) =>
+      p.setViewport({ width: 844, height: 390, isMobile: true, hasTouch: true }),
+    );
+    await stands(page, "39 140 0 4");
+    const centre = (selector: string) =>
+      page.$eval(selector, (element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return [x + width / 2, y + height / 2] as const;
+      });
+    const next = await centre("[aria-label='Next slide']");
+    const paused = () => page.waitForSelector(".hw-player:not([data-playing])");
+    const bar = () =>
+      page.$eval(".hw-player-bar", (element) => {
+        const { opacity, pointerEvents } = getComputedStyle(element);
+        return `${opacity} ${pointerEvents}`;
+      });
+    // Beside the slide, which leaves a strip at the left.
+    await page.touchscreen.tap(20, 100);
+    await page.waitForSelector(".hw-player[data-playing]");
+    expect(await bar()).toBe("0 none");
+    await page.touchscreen.tap(...next);
+    await paused();
+    expect(await bar()).toBe("1 auto");
+    expect(await frameAt(page)).toMatch(/^39 /);
+    // The bare slide itself, both ways.
+    await page.touchscreen.tap(422, 60);
+    await page.waitForSelector(".hw-player[data-playing]");
+    await page.touchscreen.tap(422, 60);
+    await paused();
+    await page.done();
+  },
+  limit(30_000),
+);
+
+it(
+  "keeps a toast clear in a low window, whose controls come and go, and in full screen and out",
+  async () => {
+    const page = await open("?t=14", failing[1].prepare);
+    await stands(page, "39 140 0 4");
+    await page.click(PLAY);
+    await page.waitForSelector(".hw-toast[data-tone=error]");
+    await page.keyboard.press("f");
+    await page.waitForFunction(() => document.fullscreenElement?.querySelector(".hw-toast"));
+    await toastIsClear(page);
+    await page.keyboard.press("f");
+    await page.waitForFunction(() => document.querySelector("body > .hw-toasts > .hw-toast"));
+    await toastIsClear(page);
+    // As the player marks itself while it plays, which this audio does not.
+    await page.$eval(".hw-player", (player) => player.setAttribute("data-playing", ""));
+    await page.setViewport({ width: 844, height: 390 });
+    await toastIsClear(page);
+    await page.$eval(".hw-player", (player) => player.removeAttribute("data-playing"));
+    await toastIsClear(page);
+    // The end leaves no caption.
+    for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+    await page.waitForSelector(".hw-player-end");
+    await page.setViewport({ width: 700, height: 390 });
+    await toastIsClear(page);
+    expect(await page.$$(".hw-toast")).toHaveLength(1);
+    await page.done();
+  },
+  limit(30_000),
+);
+
 const failing = [
   {
     fault: "did not load",
@@ -256,6 +323,9 @@ it.each(failing)(
     await page.click(PLAY);
     await page.waitForSelector(".hw-toast[data-tone=error]");
     expect(await page.$eval(".hw-toast", (toast) => toast.textContent)).toContain(fault);
+    await toastIsClear(page);
+    // The window alone gets lower, as a phone's does when its address bar shows.
+    await page.setViewport({ width: 390, height: 500 });
     await toastIsClear(page);
     await page.keyboard.press("c");
     await page.waitForSelector(".hw-player-caption[hidden]");
