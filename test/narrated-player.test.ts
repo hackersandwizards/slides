@@ -171,14 +171,30 @@ describe("NarratedPlayer", () => {
     ]);
   });
 
-  it("ticks a slide heard to its end, not one jumped over", async () => {
-    const { player, reach } = open();
-    player.seek(5.5);
-    expect(player.getState().seen).toEqual([]);
-    player.seek(8);
+  it("ticks the slides playback ran to the end of, none by a jump", async () => {
+    const { player, audio, reach } = open();
     await player.toggle();
-    reach(10.6);
+    reach(1);
+    player.seek(20);
+    audio.dispatchEvent(new Event("ended"));
+    player.seek(5.5);
+    reach(5.9);
+    player.seek(6);
+    reach(11.9);
+    expect(player.getState().seen).toEqual([]);
+    reach(12);
     expect(player.getState().seen).toEqual([2]);
+    audio.dispatchEvent(new Event("ended"));
+    expect(player.getState().seen).toEqual([2, 3]);
+  });
+
+  it("keeps up with an audio that plays on in a tab no frame is painted in", async () => {
+    const { player, audio } = open();
+    await player.toggle();
+    audio.currentTime = 13;
+    audio.dispatchEvent(new Event("timeupdate"));
+    expect(player.getState()).toMatchObject({ slide: 2, seen: [0, 2] });
+    expect(JSON.parse(String(localStorage.getItem("hw-narrated:/deck")))).toMatchObject({ t: 13 });
   });
 
   it("starts again from the end", async () => {

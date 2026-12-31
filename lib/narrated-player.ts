@@ -11,7 +11,7 @@ export interface PlayerState {
   slide: number;
   line: number;
   caption: string;
-  /** The deck's indices of the slides heard to their end. */
+  /** The deck's indices of the slides whose end playback ran through. */
   seen: readonly number[];
   rate: number;
   muted: boolean;
@@ -21,8 +21,6 @@ export interface PlayerState {
 }
 
 export const RATES = [0.75, 1, 1.25, 1.5, 2];
-/** A slide counts as seen from this many seconds before its end, the pause after its last word. */
-const SEEN = 1.5;
 
 interface Saved {
   t: number;
@@ -98,7 +96,9 @@ export class NarratedPlayer {
     const heard = {
       play: this.run,
       pause: this.run,
-      ended: () => this.show(duration),
+      // Comes in a background tab too, where the browser draws no frame.
+      timeupdate: this.run,
+      ended: () => this.play(duration),
       error: () => {
         // A failed audio does not stop by itself.
         audio.pause();
@@ -138,7 +138,6 @@ export class NarratedPlayer {
     writeStored("local", this.key, JSON.stringify({ t: this.time, seen, captions, rate }));
   }
 
-  /** The browser draws no frame of a page in the background, while its audio plays on. */
   private leave = () => {
     if (this.state.playing) this.run();
     this.save();
@@ -149,10 +148,20 @@ export class NarratedPlayer {
     cancelAnimationFrame(this.frame);
     if (!this.audio) return;
     const { currentTime, paused } = this.audio;
-    this.show(currentTime);
+    this.play(currentTime);
     this.set({ playing: !paused });
     if (!paused) this.frame = requestAnimationFrame(this.run);
   };
+
+  /** Brings the page to the `time` the audio has played to. */
+  private play(time: number) {
+    const { seen } = this.state;
+    const passed = this.deck.slides
+      .filter(({ slide, end }) => this.time < end && end <= time && !seen.includes(slide))
+      .map(({ slide }) => slide);
+    if (passed.length) this.set({ seen: [...seen, ...passed] });
+    this.show(time);
+  }
 
   /** Brings the page to `time`. */
   private show(time: number) {
@@ -161,14 +170,11 @@ export class NarratedPlayer {
     const { slide, cue } = narrationAt(this.deck, this.time);
     const line = this.lines.findIndex((l) => l.cue === cue);
     const { parts } = this.lines[line];
-    const { seen, playing } = this.state;
-    const heard = playing && this.time > slide.end - SEEN && !seen.includes(slide.slide);
     this.set({
       ended: this.time === duration,
       slide: slides.indexOf(slide),
       line,
       caption: (parts.findLast((part) => part.at <= this.time) ?? parts[0]).text,
-      seen: heard ? [...seen, slide.slide] : seen,
     });
     this.clocks.forEach((clock) => clock());
   }
