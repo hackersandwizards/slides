@@ -9,6 +9,9 @@ export const FRAME_NAME = "hw-slides-narrated" satisfies (typeof ROLE_NAMES)["na
 /** How far a recording may run from the narration before it is set right, in seconds. */
 const DRIFT = 0.3;
 
+/** How long the deck page may take to answer once its frame has loaded, in ms. */
+const ANSWER = 5000;
+
 type Page = Window & typeof globalThis;
 
 /** Brings a recording inside the slide to `at` seconds, silent, in step with the narration. */
@@ -24,8 +27,9 @@ function followVideo(video: HTMLVideoElement, at: number, { playing, rate }: Pla
     if (!video.paused) video.pause();
   } else if (video.paused)
     video.play().catch((error: DOMException) => {
-      // A pause that comes before the picture runs.
-      if (error.name !== "AbortError") throw error;
+      // Paused before the picture runs, or refused, as a phone saving power does: the seeks above
+      // then move it along.
+      if (error.name !== "AbortError" && error.name !== "NotAllowedError") throw error;
     });
 }
 
@@ -36,6 +40,8 @@ const clickedVideo = (target: Element) =>
 interface Listeners {
   onKey: (event: KeyboardEvent) => void;
   onClick: () => void;
+  /** Whether the frame shows no deck, once that is known. */
+  onMissing: (missing: boolean) => void;
 }
 
 /** Keeps the deck page in a frame where the narration is: its slide, its reveal steps and its
@@ -45,8 +51,9 @@ class DeckFrame {
   private readonly frame: HTMLIFrameElement;
   private readonly player: NarratedPlayer;
   private readonly listeners: Listeners;
-  private readonly observer = new MutationObserver(() => this.follow());
-  private page: Page | undefined;
+  private readonly observer = new MutationObserver(() => this.answer());
+  private listening = new AbortController();
+  private waiting: ReturnType<typeof setTimeout> | undefined;
   private root: HTMLElement | undefined;
   /** The last move and the place it was made from: it is made again only once either differs. */
   private made = "";
@@ -57,63 +64,77 @@ class DeckFrame {
     this.listeners = listeners;
   }
 
-  /** Takes the page the frame shows now, and again whenever it loads another. */
+  /** Takes the page the frame shows now, and again whenever it loads another. Whatever stands there
+   *  instead of the deck, an error page or a deck whose script failed, never gives a mark, and the
+   *  browser's own error page, of another origin, no document either. */
   attach = () => {
-    const page = this.frame.contentWindow as Page | null;
-    // The window outlives the document it shows.
-    if (!page || page.document.documentElement === this.root) return;
-    this.page = page;
-    this.root = page.document.documentElement;
+    this.detach();
+    this.waiting = setTimeout(() => this.listeners.onMissing(true), ANSWER);
+    const root = this.frame.contentDocument?.documentElement;
+    if (root !== this.root) this.made = "";
+    this.root = root;
+    if (!this.root) return;
     this.root.dataset.keysHeld = "";
-    this.observer.disconnect();
     this.observer.observe(this.root, { attributeFilter: ["data-at"] });
-    page.addEventListener("keydown", this.key);
-    page.addEventListener("click", this.click, true);
+    this.listening = new AbortController();
+    const { signal } = this.listening;
+    const page = this.root.ownerDocument.defaultView;
+    page?.addEventListener("keydown", this.key, { signal });
+    page?.addEventListener("click", this.click, { signal, capture: true });
     // A recording takes its place once it knows its length, while the narration rests too.
-    page.addEventListener("loadedmetadata", this.follow, true);
-    this.follow();
+    page?.addEventListener("loadedmetadata", this.follow, { signal, capture: true });
+    this.answer();
   };
 
   detach() {
+    clearTimeout(this.waiting);
     this.observer.disconnect();
-    this.page?.removeEventListener("keydown", this.key);
-    this.page?.removeEventListener("click", this.click, true);
-    this.page?.removeEventListener("loadedmetadata", this.follow, true);
+    this.listening.abort();
+  }
+
+  private answer() {
+    if (!this.root?.dataset.at) return;
+    clearTimeout(this.waiting);
+    this.listeners.onMissing(false);
+    this.follow();
   }
 
   follow = () => {
     const mark = readDeckMark(this.root?.dataset.at);
-    if (!this.page || !mark) return;
+    // None once the frame has left the page.
+    const page = this.root?.ownerDocument.defaultView;
+    if (!page || !mark) return;
     const { deck, time } = this.player;
     const state = this.player.getState();
     const spoken = deck.slides[state.slide];
-    if (mark.slide !== spoken.slide) return this.move(`slide ${spoken.slide}`, this.show);
+    if (mark.slide !== spoken.slide)
+      return this.move(`slide ${spoken.slide}`, () => this.show(page));
     const open = revealTimes(spoken, mark.steps).filter((at) => at <= time).length;
-    if (mark.open !== open) this.move("step", this.press(mark.open < open));
-    for (const video of this.page.document.getElementsByTagName("video"))
+    if (mark.open !== open) this.move("step", () => this.press(page, mark.open < open));
+    for (const video of page.document.getElementsByTagName("video"))
       followVideo(video, time - spoken.start, state);
   };
 
-  private move(to: string, make: (page: Page) => void) {
+  private move(to: string, make: () => void) {
     const key = `${this.root?.dataset.at} ${to}`;
-    if (!this.page || this.made === key) return;
+    if (this.made === key) return;
     this.made = key;
-    make(this.page);
+    make();
   }
 
-  private show = (page: Page) => {
+  private show(page: Page) {
     const { deck } = this.player;
     const { slide } = deck.slides[this.player.getState().slide];
     page.history.replaceState(null, "", `${deck.basePath}/${slide}`);
     page.dispatchEvent(new page.PopStateEvent("popstate"));
-  };
+  }
 
-  private press = (forward: boolean) => (page: Page) => {
+  private press(page: Page, forward: boolean) {
     const key: ArrowKey = forward ? "ArrowRight" : "ArrowLeft";
     page.document.body.dispatchEvent(
       new page.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
     );
-  };
+  }
 
   private key = (event: KeyboardEvent) => {
     // The moves made here are keys of the deck, not of the reader.
@@ -130,8 +151,8 @@ class DeckFrame {
   };
 }
 
-/** Runs the deck page in `frame` along the narration, and hands on the keys pressed in it and the
- *  clicks on it. Returns what ends that. */
+/** Runs the deck page in `frame` along the narration, and hands on the keys pressed in it, the
+ *  clicks on it and whether it is missing. Returns what ends that. */
 export function followNarration(
   frame: HTMLIFrameElement,
   player: NarratedPlayer,

@@ -161,7 +161,8 @@ const deck = narratedDeck(hello, narration, { basePath: "/hello", audio: "/hello
   chapter differs from the narration; a reader sees nothing of it. A changed figure or title with
   the same speech gives no warning. Its `end: { title, text }` words the card after the last slide.
 - The frame loads the deck's page under `basePath`, so that page has to be served from the same
-  origin. It moves there without loading another document.
+  origin. It moves there without loading another document. Where the frame shows no deck 5 s after
+  it loaded, the player says so, plays on and offers to load it again.
 - `data-theme="dark"` on the page turns the player to night; the slides keep their own.
 - The player fills the window. Under a header, give its row the rest of the height and set
   `--hw-player-height: 0px`. Hide the header in a window lower than 30rem, such as a phone held

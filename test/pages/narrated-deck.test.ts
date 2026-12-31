@@ -1,4 +1,4 @@
-import puppeteer, { type Browser, type Page } from "puppeteer";
+import puppeteer, { type Browser, type HTTPRequest, type Page } from "puppeteer";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { type Served, serveDist } from "./serve-dist";
 import { limit, newPage } from "./limit";
@@ -339,6 +339,72 @@ it.each(failing)(
     await toastIsClear(page);
     await page.keyboard.press("ArrowRight");
     await stands(page, "25 140 0 0");
+    await page.done();
+  },
+  limit(30_000),
+);
+
+const SLIDE = /\/catalog\/narrated\/0\/?$/;
+const absent = [
+  { answer: "cut connection", respond: (r: HTTPRequest) => r.abort("connectionreset") },
+  {
+    answer: "404 page",
+    respond: (r: HTTPRequest) =>
+      r.respond({ status: 404, contentType: "text/html", body: "<h1>Not found</h1>" }),
+  },
+];
+
+/** Answers the frame's request for the deck with `respond`, until the page's listeners go. */
+async function withoutSlides(page: Page, respond: (r: HTTPRequest) => Promise<void>) {
+  await page.setRequestInterception(true);
+  page.on("request", (r) => void (SLIDE.test(r.url()) ? respond(r) : r.continue()));
+}
+
+it.each(absent)(
+  "plays on when a $answer stands for the slides, says so, and loads them on request",
+  async ({ respond }) => {
+    const errors: unknown[] = [];
+    const page = await open("?t=14", async (p) => {
+      p.on("pageerror", (error) => errors.push(error));
+      await withoutSlides(p, respond);
+    });
+    await page.click(PLAY);
+    await page.waitForSelector(".hw-player[data-playing]");
+    await page.waitForSelector(".hw-toast[data-tone=error]");
+    expect(await page.$eval(".hw-toast", (toast) => toast.textContent)).toContain(
+      "The slides did not load",
+    );
+    await page.keyboard.press("k");
+    await page.waitForSelector(".hw-player:not([data-playing])");
+    page.removeAllListeners("request");
+    await page.setRequestInterception(false);
+    await page.click(".hw-toast-action");
+    // A frame changing its page has no root for a moment, which a query stands.
+    await page.waitForFunction(
+      () => !!document.querySelector("iframe")?.contentDocument?.querySelector("[data-at^='39 ']"),
+    );
+    expect(await page.$(".hw-toast")).toBeNull();
+    expect(errors.map(String)).toEqual([]);
+    await page.done();
+  },
+  limit(30_000),
+);
+
+it(
+  "moves a recording along that the browser refuses to play",
+  async () => {
+    const errors: unknown[] = [];
+    const page = await open("?t=6", async (p) => {
+      p.on("pageerror", (error) => errors.push(error));
+      await p.evaluateOnNewDocument(() => {
+        HTMLVideoElement.prototype.play = () =>
+          Promise.reject(new DOMException("refused", "NotAllowedError"));
+      });
+    });
+    await stands(page, "25 140 0 0");
+    await page.click(PLAY);
+    await recordingStands(page, { paused: true, rate: 1, from: 2, to: 10 });
+    expect(errors.map(String)).toEqual([]);
     await page.done();
   },
   limit(30_000),

@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { toggleFullscreen } from "../../lib/fullscreen";
 import type { NarratedDeckProps } from "../../lib/narrated-deck";
 import { FRAME_NAME, followNarration } from "../../lib/narrated-frame";
@@ -36,18 +43,20 @@ async function say(...message: Parameters<Awaited<ReturnType<typeof behaviour>>[
 }
 
 const PROBLEMS: Record<NonNullable<PlayerState["problem"]>, string> = {
-  load: "The audio did not load. The slides and the transcript still work.",
+  load: "The audio did not load. The transcript still works.",
   refused: "The browser did not start the audio. Press play again.",
 };
 
-/** Says in words why nothing sounds, until playing works or the reader closes it. */
-function useProblem(player: NarratedPlayer, problem: PlayerState["problem"]) {
+const SLIDES_MISSING = "The slides did not load. The transcript still works.";
+
+/** Says in words what does not work, until it does or the reader closes it. */
+function useProblem(problem: string | undefined, retry: () => void) {
   useEffect(() => {
     if (!problem) return;
-    const action = { label: "Try again", run: () => void player.toggle() };
-    const shown = say(PROBLEMS[problem], { tone: "error", action });
+    const action = { label: "Try again", run: retry };
+    const shown = say(problem, { tone: "error", action });
     return () => void shown.then((toast) => toast.remove());
-  }, [player, problem]);
+  }, [problem, retry]);
 }
 
 /** Keeps an open toast clear of the controls when the window, the player or the caption changes,
@@ -118,12 +127,19 @@ async function copyLink(player: NarratedPlayer) {
   }
 }
 
-/** Runs the page: the audio, the deck in its frame, and the keys pressed in either. */
+/** Runs the page: the audio, the deck in its frame, and the keys pressed in either. Says so where
+ *  the frame shows no deck, and loads it anew on request. */
 function useNarration(
   player: NarratedPlayer,
   frame: React.RefObject<HTMLIFrameElement | null>,
   actions: PlayerActions,
 ) {
+  const [missing, setMissing] = useState(false);
+  const reload = useCallback(() => {
+    setMissing(false);
+    frame.current?.setAttribute("src", frame.current.src);
+  }, [frame]);
+  useProblem(missing ? SLIDES_MISSING : undefined, reload);
   useEffect(() => {
     void behaviour().then(({ enhance }) => enhance());
     function onKey(event: KeyboardEvent) {
@@ -133,8 +149,8 @@ function useNarration(
       actions[action]();
     }
     const disconnect = player.connect(new Audio());
-    const unfollow =
-      frame.current && followNarration(frame.current, player, { onKey, onClick: actions.toggle });
+    const listeners = { onKey, onClick: actions.toggle, onMissing: setMissing };
+    const unfollow = frame.current && followNarration(frame.current, player, listeners);
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
@@ -214,7 +230,7 @@ export function NarratedDeck(deck: NarratedDeckProps) {
     copy: () => void copyLink(player),
     full: () => toggleFullscreen(root.current),
   }));
-  useProblem(player, state.problem);
+  useProblem(state.problem && PROBLEMS[state.problem], actions.toggle);
   useClearToasts(root);
   useKeptFocus(root, state.ended);
 
