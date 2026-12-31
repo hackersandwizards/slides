@@ -1,5 +1,5 @@
 import { createReadStream, statSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 
 const TYPES: Record<string, string> = {
@@ -14,6 +14,7 @@ const TYPES: Record<string, string> = {
   ".webp": "image/webp",
   ".avif": "image/avif",
   ".ico": "image/x-icon",
+  ".m4a": "audio/mp4",
   ".mp4": "video/mp4",
   ".webm": "video/webm",
   ".woff": "font/woff",
@@ -31,6 +32,21 @@ export function decodeRequestPath(rawUrl: string): string | null {
     if (error instanceof URIError) return null;
     throw error;
   }
+}
+
+/** Heads the answer with a file and opens it, whole or the range asked for: a browser seeks only in
+ *  a recording whose host answers ranges. */
+function openFile(file: string, request: IncomingMessage, response: ServerResponse) {
+  const { size } = statSync(file);
+  const range = request.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
+  response.setHeader("Content-Type", TYPES[extname(file)] ?? "text/html");
+  response.setHeader("Accept-Ranges", "bytes");
+  if (!range) return createReadStream(file);
+  const start = Number(range[1]);
+  const end = Math.min(Number(range[2] || size - 1), size - 1);
+  response.statusCode = 206;
+  response.setHeader("Content-Range", `bytes ${start}-${end}/${size}`);
+  return createReadStream(file, { start, end });
 }
 
 /** Serves a built site's folder on a free port of 127.0.0.1 under `base` (such as `/slides`): a
@@ -51,8 +67,7 @@ export async function serveDir(dir: string, base = "") {
       file.startsWith(root) &&
       [file, join(file, "index.html")].find(isFile);
     if (!found) return missing();
-    response.setHeader("Content-Type", TYPES[extname(found)] ?? "text/html");
-    createReadStream(found).on("error", missing).pipe(response);
+    openFile(found, request, response).on("error", missing).pipe(response);
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as { port: number };

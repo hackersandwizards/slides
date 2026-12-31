@@ -43,8 +43,10 @@ it(
   async () => {
     const tab = await newTab();
     await tab.setViewport({ width: 1440, height: 900 });
-    const failed: string[] = [];
-    tab.on("requestfailed", (request) => failed.push(request.url()));
+    const failures: string[] = [];
+    tab.on("requestfailed", (request) =>
+      failures.push(`${request.resourceType()} ${request.failure()?.errorText} ${request.url()}`),
+    );
     const responses: { status: number; url: string }[] = [];
     tab.on("response", (response) =>
       responses.push({ status: response.status(), url: response.url() }),
@@ -65,7 +67,9 @@ it(
     await tab.waitForFunction(allDrawn, { timeout: limit(60_000) }, tiles);
     expect(count).toBeGreaterThan(20);
     expect(await tab.evaluate(allDrawn, tiles)).toBe(true);
-    expect(failed).toEqual([]);
+    // A browser cancels a recording's first read once it knows the host answers ranges.
+    const cancelled = "media net::ERR_ABORTED ";
+    expect(failures.filter((failure) => !failure.startsWith(cancelled))).toEqual([]);
     expect(responses.filter(({ status }) => status >= 400)).toEqual([]);
     await tab.close();
   },

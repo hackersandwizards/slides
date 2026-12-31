@@ -38,4 +38,20 @@ describe("serveDir", () => {
       served.close();
     }
   });
+
+  it.each([
+    [{}, [200, null, "0123456789"]],
+    [{ range: "bytes=2-4" }, [206, "bytes 2-4/10", "234"]],
+    [{ range: "bytes=7-" }, [206, "bytes 7-9/10", "789"]],
+  ])("answers a recording asked for with %j", async (headers, expected) => {
+    writeFileSync(join(dir, "a.m4a"), "0123456789");
+    const served = await serveDir(dir);
+    try {
+      const answer = await fetch(`${served.origin}/a.m4a`, { headers });
+      const range = answer.headers.get("content-range");
+      expect([answer.status, range, await answer.text()]).toEqual(expected);
+    } finally {
+      served.close();
+    }
+  });
 });
