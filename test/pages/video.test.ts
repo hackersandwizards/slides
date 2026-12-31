@@ -142,6 +142,37 @@ it(
   limit(60_000),
 );
 
+it("opens a second page from a server that answers it from the browser's cache", async () => {
+  await using server = new AsyncDisposableStack();
+  const known: unknown[] = [];
+  const cached = createServer((request, response) => {
+    // The first page in full; the second asks whether its copy still stands, and it does.
+    response.writeHead([200, 304][known.length], { ETag: '"1"', "Content-Type": "text/html" });
+    known.push(request.headers["if-none-match"]);
+    response.end("<p>A deck</p>");
+  });
+  cached.listen(0, "127.0.0.1");
+  server.defer(() => void cached.close());
+  await once(cached, "listening");
+  const { port } = cached.address() as AddressInfo;
+  for (const _ of [1, 2]) {
+    const page = await openStage(browser, `http://127.0.0.1:${port}/deck`, "16:9");
+    await page.close();
+  }
+  expect(known).toEqual([undefined, '"1"']);
+});
+
+it.each([
+  ["16:9", true],
+  ["4:5", false],
+] as const)("shows the deck's page counter in %s: %s", async (format, shown) => {
+  const page = await openStage(browser, url, format);
+  const { deck } = await stageSlide(page, url, { slide: 39, format });
+  const counter = await deck.$eval("[data-page-counter]", (el) => el.checkVisibility());
+  expect(counter).toBe(shown);
+  await page.close();
+});
+
 it(
   "waits for the pictures of a slide that stands outside the window",
   async () => {

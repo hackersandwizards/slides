@@ -77,12 +77,13 @@ slides-video http://127.0.0.1:4321/<deck>/0 public/<deck>/narration.json post.pd
 ```
 
 - An `.mp4` is H.264 at 30 frames a second with AAC sound: 1920x1080, or with `--format 4:5`
-  1080x1350, the slide on top and the sentence being spoken large under it.
+  1080x1350, the slide on top and the sentence being spoken large under it. A 4:5 file shows no page
+  counter, since its viewers do not have the deck.
 - `--chapter <number|title>` cuts one chapter out, `--from` and `--to` any part, in seconds or as
   `1:30`.
 - A `.pdf` is the carousel: a 4:5 page per spoken slide with every step open, all its sentences
-  under it, the text selectable. `--slides` picks and orders the slides by the number their page
-  counter shows; `narration.json` counts from 0. `--chapter`, `--from` and `--to` work too.
+  under it, the text selectable. `--slides` picks and orders the slides by the number the page
+  counter shows on the deck's page; `narration.json` counts from 0. `--chapter`, `--from` and `--to` work too.
 - Every caption of one file has the same size, the largest at which the longest fits. Where none
   does, the command fails and says so.
 - A word wider than the caption breaks only where no size holds it whole.

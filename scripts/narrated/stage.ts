@@ -20,8 +20,12 @@ declare global {
 
 const require = createRequire(import.meta.url);
 const CLOCK = readFileSync(require.resolve("./clock.js"), "utf8");
-/** The buttons for a reader, which no recording shows. */
-const HIDDEN = ".slide-controls { display: none !important; }";
+/** What a format leaves out of the deck's page: the buttons for a reader, and in a post's shape the
+ *  page counter, which counts a deck its viewers do not have. */
+const HIDDEN: Record<Format, string> = {
+  "16:9": ".slide-controls { display: none !important; }",
+  "4:5": ".slide-controls, [data-page-counter] { display: none !important; }",
+};
 
 /** A page showing the empty sheet at `format`. */
 export async function openStage(browser: Browser, url: string, format: Format): Promise<Page> {
@@ -29,7 +33,8 @@ export async function openStage(browser: Browser, url: string, format: Format): 
   await page.setViewport(FRAME_SIZE[format]);
   await page.evaluateOnNewDocument(CLOCK);
   const response = await page.goto(url, { waitUntil: "domcontentloaded" });
-  if (!response?.ok())
+  // A 304 shows the page as well: the browser had it from the last one it opened.
+  if (!response || response.status() >= 400)
     throw new Error(
       `HTTP ${response?.status()} from ${url}. Start the site and pass the address of one of the deck's pages, such as http://127.0.0.1:4321/<deck>/0.`,
     );
@@ -112,6 +117,7 @@ async function loaded(deck: Frame): Promise<void> {
 }
 
 export interface StagedSlide {
+  format: Format;
   frame: number;
   deck: Frame;
   /** The slide, its deck and its steps, as it was staged. */
@@ -131,24 +137,24 @@ export async function stageSlide(
   const frame = await addFrame(page, address.href, format);
   const element = (await page.$$(".frame iframe"))[frame];
   const deck = await element.contentFrame();
-  await deck.addStyleTag({ content: HIDDEN });
+  await deck.addStyleTag({ content: HIDDEN[format] });
   const mark = await goTo(deck, slide, revealed);
   await loaded(deck);
   const night = await deck.evaluate(
     () => !!document.querySelector('.slide-night, .slide-viewport[data-theme="dark"]'),
   );
-  return { frame, deck, mark, night };
+  return { format, frame, deck, mark, night };
 }
 
 /** Leaves the slide, so that going to it mounts it anew. A deck of one slide has no other: its page
  *  loads again, and the slide stands without its entrance, as for a reader who opens the page. */
-async function leave({ deck, mark }: StagedSlide, url: string): Promise<void> {
+async function leave({ format, deck, mark }: StagedSlide, url: string): Promise<void> {
   if (mark.slides > 1) {
     await goTo(deck, mark.slide === 0 ? 1 : mark.slide - 1);
     return;
   }
   await deck.goto(url);
-  await deck.addStyleTag({ content: HIDDEN });
+  await deck.addStyleTag({ content: HIDDEN[format] });
 }
 
 /** Stops the clock and opens the staged slide anew: its entrance stands at its first moment. */
