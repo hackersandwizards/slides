@@ -448,6 +448,45 @@ it(
   limit(30_000),
 );
 
+/** Serves the story with its fourth slide, the specimen's 47, starting at `start`, not 33.301 s. */
+async function moveSlide(page: Page, start: number) {
+  const respond = async (request: HTTPRequest) => {
+    const story = await (await fetch(request.url())).text();
+    const body = story.replaceAll("33.301", `${start}`);
+    await request.respond({ contentType: "text/html", body });
+  };
+  await page.setRequestInterception(true);
+  page.on("request", (r) => void (r.url().includes(STORY) ? respond(r) : r.continue()));
+}
+
+it.each([33.3, 33.303])(
+  "goes to the slide that starts at %d s by key, list and address, and stays there",
+  async (start) => {
+    const page = await open("?t=14", (p) => moveSlide(p, start));
+    await stands(page, "39 140 0 4");
+    /** Where the page stands once the audio has told of the seek, which it does within 250 ms. */
+    const settled = async () => {
+      await new Promise((done) => setTimeout(done, 600));
+      return page.$eval("iframe", (frame) => frame.title.split(":")[0]);
+    };
+    const places = [];
+    await page.keyboard.press("ArrowRight");
+    places.push(await settled());
+    await page.keyboard.press("ArrowLeft");
+    await page.$$eval("nav[aria-label=Contents] button", (entries) => entries[3].click());
+    places.push(await settled());
+    await page.click(PLAY);
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowRight");
+    places.push(await settled());
+    await page.goto(`${served.origin}${STORY}?t=${start}`, { waitUntil: "load" });
+    places.push(await settled());
+    expect(places).toEqual(Array(4).fill("Slide 4"));
+    await page.done();
+  },
+  limit(30_000),
+);
+
 it(
   "shows the first slide without JavaScript, and asks for no sound before a click",
   async () => {

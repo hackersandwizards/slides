@@ -20,6 +20,10 @@ export interface PlayerState {
   problem?: "load" | "refused";
 }
 
+/** To the millisecond, as the narration names its times: a browser's audio cuts its own off at the
+ *  microsecond, and would stand just before the slide it was sent to. */
+const precise = (time: number) => Math.round(time * 1000) / 1000;
+
 export const RATES = [0.75, 1, 1.25, 1.5, 2];
 
 interface Saved {
@@ -98,6 +102,8 @@ export class NarratedPlayer {
       pause: this.run,
       // Comes in a background tab too, where the browser draws no frame.
       timeupdate: this.run,
+      // From the system's own controls too, which the player hears of here alone.
+      seeking: () => this.show(audio.currentTime),
       ended: () => this.play(duration),
       error: () => {
         // A failed audio does not stop by itself.
@@ -147,26 +153,28 @@ export class NarratedPlayer {
   private run = () => {
     cancelAnimationFrame(this.frame);
     if (!this.audio) return;
-    const { currentTime, paused } = this.audio;
-    this.play(currentTime);
+    const { currentTime, paused, seeking } = this.audio;
+    if (seeking) this.show(currentTime);
+    else this.play(currentTime);
     this.set({ playing: !paused });
     if (!paused) this.frame = requestAnimationFrame(this.run);
   };
 
   /** Brings the page to the `time` the audio has played to. */
   private play(time: number) {
+    const from = this.time;
+    this.show(time);
     const { seen } = this.state;
     const passed = this.deck.slides
-      .filter(({ slide, end }) => this.time < end && end <= time && !seen.includes(slide))
+      .filter(({ slide, end }) => from < end && end <= this.time && !seen.includes(slide))
       .map(({ slide }) => slide);
     if (passed.length) this.set({ seen: [...seen, ...passed] });
-    this.show(time);
   }
 
   /** Brings the page to `time`. */
   private show(time: number) {
     const { slides, duration } = this.deck;
-    this.time = Math.max(0, Math.min(time, duration));
+    this.time = precise(Math.max(0, Math.min(time, duration)));
     const { slide, cue } = narrationAt(this.deck, this.time);
     const line = this.lines.findIndex((l) => l.cue === cue);
     const { parts } = this.lines[line];
@@ -225,12 +233,11 @@ export class NarratedPlayer {
   };
   toggleCaptions = () => this.set({ captions: !this.state.captions });
 
-  /** The page's address at this moment, to the millisecond, since a slide starts within a second;
-   *  after the end, the page's own. */
+  /** The page's address at this moment; after the end, the page's own. */
   link(): string {
     const url = new URL(location.href);
     url.searchParams.delete("t");
-    if (!this.state.ended) url.searchParams.set("t", `${Number(this.time.toFixed(3))}`);
+    if (!this.state.ended) url.searchParams.set("t", `${this.time}`);
     return url.href;
   }
 }

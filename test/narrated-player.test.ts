@@ -75,6 +75,7 @@ describe("narratedDeck", () => {
 /** The audio element as the player uses it: a clock a test moves, and play as a test decides. */
 class FakeAudio extends EventTarget {
   paused = true;
+  seeking = false;
   currentTime = 0;
   playbackRate = 1;
   defaultPlaybackRate = 1;
@@ -187,6 +188,55 @@ describe("NarratedPlayer", () => {
     audio.dispatchEvent(new Event("ended"));
     expect(player.getState().seen).toEqual([2, 3]);
   });
+
+  it.each([true, false])("ticks nothing by a seek from outside, playing: %s", async (playing) => {
+    const { player, audio, reach } = open();
+    await player.toggle();
+    reach(1);
+    audio.paused = !playing;
+    // A frame may come before the event does.
+    audio.seeking = true;
+    reach(13);
+    audio.dispatchEvent(new Event("seeking"));
+    audio.seeking = false;
+    audio.dispatchEvent(new Event("timeupdate"));
+    expect(player.getState()).toMatchObject({ slide: 2, seen: [], playing });
+    reach(14);
+    audio.dispatchEvent(new Event("seeking"));
+    audio.currentTime = 20;
+    audio.dispatchEvent(new Event("seeking"));
+    audio.dispatchEvent(new Event("ended"));
+    expect(player.getState()).toMatchObject({ ended: true, seen: [] });
+  });
+
+  it.each([33.3, 33.301, 33.303, 41.7, 64.1])(
+    "stays on the slide that starts at %d where the audio reads a little less",
+    async (start) => {
+      const [first, second] = deck.slides;
+      const cues = [{ at: start, dur: 4, text: "Said." }];
+      const slides = [
+        { ...first, end: start },
+        { ...second, start, end: 80, cues },
+      ];
+      const { player, audio } = open({ ...deck, slides, duration: 80 });
+      const stands = [];
+      for (const press of [1, 2]) {
+        await player.toggle();
+        expect(player.getState().playing).toBe(press === 1);
+        player.seek(1);
+        player.step(1);
+        // Chrome keeps whole microseconds, cut off rather than rounded.
+        audio.currentTime = start - 0.000001;
+        for (const event of ["seeking", "timeupdate"]) audio.dispatchEvent(new Event(event));
+        paint();
+        stands.push([player.getState().slide, player.time, player.getState().seen]);
+      }
+      expect(stands).toEqual([
+        [1, start, []],
+        [1, start, []],
+      ]);
+    },
+  );
 
   it("keeps up with an audio that plays on in a tab no frame is painted in", async () => {
     const { player, audio } = open();
