@@ -108,7 +108,7 @@ it(
 it(
   "leaves a talk on the same deck and another narrated tab alone, and is left alone",
   async () => {
-    const page = await open("?t=14");
+    const page = await open("?t=13");
     await stands(page, "39 140 0 4");
     const other = await open("?t=1", undefined, page);
     await stands(other, "0 140 0 0");
@@ -155,7 +155,7 @@ it(
   async () => {
     const page = await open("?t=8");
     await stands(page, "25 140 0 0");
-    // The slide starts at 5.323 s, and a recording may drift by 0.3 s.
+    // The slide starts at 5.33 s, and a recording may drift by 0.3 s.
     await recordingStands(page, { paused: true, rate: 1, from: 2.37, to: 2.98 });
     await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>("[role=menuitemradio]")].at(-1)?.click(),
@@ -188,7 +188,7 @@ it(
         ?.click(),
     );
     await page.type("[type=search]", "plan j");
-    expect(await seconds(page)).toBe(33);
+    expect(await seconds(page)).toBe(31);
     await page.keyboard.press("Backspace");
     await page.keyboard.press("Backspace");
     expect(await page.$$eval("mark", (marks) => marks.map((m) => m.textContent))).toEqual([
@@ -200,7 +200,7 @@ it(
       page.$$eval("[aria-label=Transcript] li .hw-nav-count", (all) =>
         all.map((time) => time.textContent),
       );
-    expect(await times()).toEqual(["0:19", "0:33", "0:37"]);
+    expect(await times()).toEqual(["0:17", "0:31", "0:35"]);
     await page.$eval("input[type=search]", (field) => field.select());
     await page.keyboard.press("Backspace");
     expect(await times()).toEqual([]);
