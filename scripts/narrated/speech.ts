@@ -35,7 +35,7 @@ const RUNTIMES: Partial<Record<string, Download>> = {
   },
 };
 const MODEL: Download = {
-  url: "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/main/Qwen3-TTS-12Hz-1.7B-Base-GGUF/qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf",
+  url: "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Qwen3-TTS-12Hz-1.7B-Base-GGUF/qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf",
   sha256: "92641a8022d521efd79a5db45e952589b3f2b781680f9abfcf26f075d37b86c6",
 };
 /** The voice the model speaks in: a synthetic one, made from a description, and what it says. */
@@ -108,8 +108,9 @@ async function runtime(owned: Owned, dir: string, temporary: string): Promise<st
   return folder;
 }
 
-/** What counts as silence, as a share of full scale (-45 dB), read over 10 ms at a time. */
-const SILENCE = 10 ** (-45 / 20);
+/** What counts as silence, as a share of full scale (-60 dB), read over 10 ms at a time. The model
+ *  leaves nothing at all before a sentence; a soft last consonant falls under -45 dB. */
+const SILENCE = 10 ** (-60 / 20);
 const WINDOW = SAMPLE_RATE / 100;
 /** The windows kept around the sound, so that no first or last consonant is clipped. */
 const MARGIN = 5;
@@ -118,7 +119,9 @@ const MARGIN = 5;
  *  runs to a second and more: the timeline sets the pauses. */
 export function trimmedClip(wav: Buffer): Buffer {
   const start = wav.indexOf("data", 12, "latin1") + 8;
-  const pcm = wav.subarray(start, start + wav.readUInt32LE(start - 4));
+  const length = wav.readUInt32LE(start - 4);
+  const pcm = wav.subarray(start, start + length);
+  if (pcm.length < length) throw new Error("The voice's file is cut short. Run the command again.");
   const bytes = WINDOW * 2;
   const loud = Array.from({ length: Math.ceil(pcm.length / bytes) }, (_, i) => {
     const part = pcm.subarray(i * bytes, (i + 1) * bytes);
@@ -163,8 +166,9 @@ async function synthesize(
   });
   await speaker.done();
   return sentences.map((text, i) => {
-    const clip = trimmedClip(readFileSync(join(temporary, `${i}.wav`)));
-    if (clip.length) return clip;
+    const file = join(temporary, `${i}.wav`);
+    const clip = existsSync(file) ? trimmedClip(readFileSync(file)) : undefined;
+    if (clip?.length) return clip;
     throw new Error(
       `The voice said nothing for "${text}". Reword the sentence or give a word of it another reading in the deck's pronunciations.`,
     );

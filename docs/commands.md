@@ -54,7 +54,7 @@ description. To change the voice, replace the file and the words it says in
 `scripts/narrated/speech.ts`. Where a word or a name comes out wrong, give it another reading in the
 deck's `pronunciations`.
 
-The command runs on Linux (x64, on the graphics card through Vulkan) and on a Mac with Apple silicon.
+The command runs on Linux (x64 with glibc 2.38 or later, on the graphics card through Vulkan) and on a Mac with Apple silicon.
 Speaking takes about a quarter of the time the audio runs, measured on a Radeon RX 9070 XT; without a
 graphics card the processor speaks, far slower. Install `ffmpeg`. The first run fetches the model
 (2.7 GB) and audio.cpp, which runs it (up to 100 MB), both by checksum. They, the clips and everything else

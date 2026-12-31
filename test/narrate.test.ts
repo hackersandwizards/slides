@@ -62,7 +62,7 @@ for (const { id, text } of requests) {
   const file = Buffer.alloc(44 + bytes, text === "Silent." ? 0 : 16);
   file.write("data", 36, "latin1");
   file.writeUInt32LE(bytes, 40);
-  await Bun.write(after("--out-dir") + "/" + id + ".wav", file);
+  if (text !== "Missing.") await Bun.write(after("--out-dir") + "/" + id + ".wav", file);
 }
 await Bun.write("spoken.json", JSON.stringify(requests.map(({ text }) => text)));
 await Bun.write("languages.json", JSON.stringify(requests.map(({ language }) => language)));`,
@@ -144,6 +144,11 @@ describe("slides-narrate", () => {
 
   it.each([
     {
+      given: "a sentence the voice writes no file for",
+      deck: { slides: [say("Missing.")] },
+      says: /said nothing for "Missing\."\. Reword/,
+    },
+    {
       given: "a sentence the voice leaves silent",
       deck: { slides: [say("Silent.")] },
       says: /said nothing for "Silent\."\. Reword/,
@@ -178,8 +183,9 @@ describe("slides-narrate", () => {
 });
 
 describe("a clip", () => {
-  // Windows of 10 ms are 240 samples; the voice is a constant 1000 of 32768, about -30 dB.
+  // Windows of 10 ms are 240 samples. Of 32768, 1000 is a voice at -30 dB, 66 a soft consonant at -54.
   const quiet = (windows: number) => Array<number>(windows * 240).fill(20);
+  const soft = (windows: number) => Array<number>(windows * 240).fill(66);
   const voice = (windows: number) => Array<number>(windows * 240).fill(1000);
 
   it("keeps 50 ms around the voice and every pause within it", () => {
@@ -193,6 +199,17 @@ describe("a clip", () => {
 
   it("starts and ends with the file where the voice does", () => {
     expect(trimmedClip(wav([...quiet(2), ...voice(4)])).length).toBe(6 * 480);
+  });
+
+  it("keeps a soft consonant before and after the voice", () => {
+    const clip = trimmedClip(
+      wav([...quiet(40), ...soft(9), ...voice(4), ...soft(9), ...quiet(40)]),
+    );
+    expect(clip.length).toBe((5 + 9 + 4 + 9 + 5) * 480);
+  });
+
+  it("is refused where its file is shorter than it says", () => {
+    expect(() => trimmedClip(wav(voice(4)).subarray(0, 600))).toThrow("is cut short");
   });
 
   it("is empty where the voice says nothing", () => {
