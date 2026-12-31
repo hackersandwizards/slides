@@ -108,33 +108,46 @@ async function runtime(owned: Owned, dir: string, temporary: string): Promise<st
   return folder;
 }
 
-/** What counts as silence, as a share of full scale (-60 dB), read over 10 ms at a time. The model
- *  leaves nothing at all before a sentence; a soft last consonant falls under -45 dB. */
-const SILENCE = 10 ** (-60 / 20);
+/** A clip is read over 10 ms at a time, its level as a share of full scale. */
 const WINDOW = SAMPLE_RATE / 100;
-/** The windows kept around the sound, so that no first or last consonant is clipped. */
-const MARGIN = 5;
+const level = (decibels: number) => 10 ** (decibels / 20);
+/** No breath is as loud as VOICE. A breath before a sentence falls under PAUSE ahead of the first
+ *  word, whose soft first consonant stays above it. After a sentence a soft last consonant falls
+ *  under -45 dB, and the model leaves nothing at all. */
+const VOICE_LEVEL = level(-32);
+const PAUSE_LEVEL = level(-50);
+const SILENCE_LEVEL = level(-60);
+/** The longest first consonant before a sentence gets loud, and what stays around the sound, in
+ *  windows. */
+const CONSONANT = 20;
+const MARGIN = 3;
 
-/** The samples of a WAV file, without the silence the model leaves around a sentence, which
- *  runs to a second and more: the timeline sets the pauses. */
+/** The level of each window of 16-bit samples. */
+function levels(pcm: Buffer): number[] {
+  const bytes = WINDOW * 2;
+  return Array.from({ length: Math.ceil(pcm.length / bytes) }, (_, i) => {
+    const part = pcm.subarray(i * bytes, (i + 1) * bytes);
+    let sum = 0;
+    for (let at = 0; at + 1 < part.length; at += 2) sum += (part.readInt16LE(at) / 32768) ** 2;
+    return Math.sqrt((sum * 2) / part.length);
+  });
+}
+
+/** The samples of a WAV file from its first word to its last, without the breath the model often
+ *  takes first and the silence it leaves on both sides: the timeline sets the pauses. */
 export function trimmedClip(wav: Buffer): Buffer {
   const start = wav.indexOf("data", 12, "latin1") + 8;
   const length = wav.readUInt32LE(start - 4);
   const pcm = wav.subarray(start, start + length);
   if (pcm.length < length) throw new Error("The voice's file is cut short. Run the command again.");
-  const bytes = WINDOW * 2;
-  const loud = Array.from({ length: Math.ceil(pcm.length / bytes) }, (_, i) => {
-    const part = pcm.subarray(i * bytes, (i + 1) * bytes);
-    let sum = 0;
-    for (let at = 0; at + 1 < part.length; at += 2) sum += (part.readInt16LE(at) / 32768) ** 2;
-    return Math.sqrt((sum * 2) / part.length) > SILENCE;
-  });
-  const first = loud.indexOf(true);
-  if (first < 0) return Buffer.alloc(0);
-  return pcm.subarray(
-    Math.max(0, first - MARGIN) * bytes,
-    (loud.lastIndexOf(true) + 1 + MARGIN) * bytes,
-  );
+  const heard = levels(pcm);
+  const loud = heard.findIndex((window) => window > VOICE_LEVEL);
+  if (loud < 0) return Buffer.alloc(0);
+  const earliest = Math.max(0, loud - CONSONANT);
+  const pause = heard.slice(earliest, loud).findLastIndex((window) => window < PAUSE_LEVEL);
+  const first = Math.max(0, earliest + pause + 1 - MARGIN);
+  const last = heard.findLastIndex((window) => window > SILENCE_LEVEL);
+  return pcm.subarray(first * WINDOW * 2, (last + 1 + MARGIN) * WINDOW * 2);
 }
 
 /** Speaks the sentences in one go, the model loaded once, and gives their clips in that order. */

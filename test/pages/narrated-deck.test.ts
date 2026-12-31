@@ -86,7 +86,7 @@ const deck = async (page: Page) => {
 it(
   "shows a slide at its step after a jump either way, and plays from there",
   async () => {
-    const page = await open("?t=27");
+    const page = await open("?t=26");
     await stands(page, "39 140 3 1");
     // The hints are for whoever holds the deck's own keys.
     expect(await (await deck(page)).$eval("body", (body) => body.innerText)).not.toContain(
@@ -94,7 +94,7 @@ it(
     );
     await page.keyboard.press("j");
     await stands(page, "39 140 1 3");
-    expect(await seconds(page)).toBe(17);
+    expect(await seconds(page)).toBe(16);
     await page.click(PLAY);
     await stands(page, "39 140 2 2");
     await page.click(PLAY);
@@ -155,7 +155,7 @@ it(
   async () => {
     const page = await open("?t=8");
     await stands(page, "25 140 0 0");
-    // The slide starts at 5.33 s, and a recording may drift by 0.3 s.
+    // The slide starts at 5.29 s, and a recording may drift by 0.3 s.
     await recordingStands(page, { paused: true, rate: 1, from: 2.37, to: 2.98 });
     await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>("[role=menuitemradio]")].at(-1)?.click(),
@@ -188,7 +188,7 @@ it(
         ?.click(),
     );
     await page.type("[type=search]", "plan j");
-    expect(await seconds(page)).toBe(31);
+    expect(await seconds(page)).toBe(30);
     await page.keyboard.press("Backspace");
     await page.keyboard.press("Backspace");
     expect(await page.$$eval("mark", (marks) => marks.map((m) => m.textContent))).toEqual([
@@ -200,7 +200,7 @@ it(
       page.$$eval("[aria-label=Transcript] li .hw-nav-count", (all) =>
         all.map((time) => time.textContent),
       );
-    expect(await times()).toEqual(["0:17", "0:31", "0:35"]);
+    expect(await times()).toEqual(["0:17", "0:30", "0:35"]);
     await page.$eval("input[type=search]", (field) => field.select());
     await page.keyboard.press("Backspace");
     expect(await times()).toEqual([]);

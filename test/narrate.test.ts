@@ -59,7 +59,7 @@ if (requests.some(({ text }) => text === "Hang.")) {
 }
 for (const { id, text } of requests) {
   const bytes = 4800 * text.length;
-  const file = Buffer.alloc(44 + bytes, text === "Silent." ? 0 : 16);
+  const file = Buffer.alloc(44 + bytes, text === "Silent." ? 0 : 4);
   file.write("data", 36, "latin1");
   file.writeUInt32LE(bytes, 40);
   if (text !== "Missing.") await Bun.write(after("--out-dir") + "/" + id + ".wav", file);
@@ -183,29 +183,54 @@ describe("slides-narrate", () => {
 });
 
 describe("a clip", () => {
-  // Windows of 10 ms are 240 samples. Of 32768, 1000 is a voice at -30 dB, 66 a soft consonant at -54.
-  const quiet = (windows: number) => Array<number>(windows * 240).fill(20);
-  const soft = (windows: number) => Array<number>(windows * 240).fill(66);
-  const voice = (windows: number) => Array<number>(windows * 240).fill(1000);
+  // Windows of 10 ms are 240 samples. Of 32768, 1000 is a voice at -30 dB.
+  const sound = (level: number) => (windows: number) => Array<number>(windows * 240).fill(level);
+  const voice = sound(1000);
+  const breath = sound(400);
+  const consonant = sound(130);
+  const lastConsonant = sound(66);
+  const quiet = sound(20);
+  /** The windows of the clip that a file of these parts leaves, by their first sample. */
+  const windows = (...parts: number[][]) => {
+    const clip = trimmedClip(wav(parts.flat()));
+    return Array.from({ length: clip.length / 480 }, (_, i) => clip.readInt16LE(i * 480));
+  };
+  const of = (level: number, count: number) => Array<number>(count).fill(level);
 
-  it("keeps 50 ms around the voice and every pause within it", () => {
-    const clip = trimmedClip(
-      wav([...quiet(40), ...voice(3), ...quiet(30), ...voice(2), ...quiet(60)]),
-    );
-    expect(clip.length).toBe((5 + 3 + 30 + 2 + 5) * 480);
-    expect(clip.readInt16LE(5 * 480 - 2)).toBe(20);
-    expect(clip.readInt16LE(5 * 480)).toBe(1000);
-  });
-
-  it("starts and ends with the file where the voice does", () => {
-    expect(trimmedClip(wav([...quiet(2), ...voice(4)])).length).toBe(6 * 480);
+  it("keeps 30 ms around the voice and every pause within it", () => {
+    expect(windows(quiet(40), voice(3), quiet(30), voice(2), quiet(60))).toEqual([
+      ...of(20, 3),
+      ...of(1000, 3),
+      ...of(20, 30),
+      ...of(1000, 2),
+      ...of(20, 3),
+    ]);
   });
 
   it("keeps a soft consonant before and after the voice", () => {
-    const clip = trimmedClip(
-      wav([...quiet(40), ...soft(9), ...voice(4), ...soft(9), ...quiet(40)]),
-    );
-    expect(clip.length).toBe((5 + 9 + 4 + 9 + 5) * 480);
+    expect(windows(quiet(40), consonant(9), voice(4), lastConsonant(9), quiet(40))).toEqual([
+      ...of(20, 3),
+      ...of(130, 9),
+      ...of(1000, 4),
+      ...of(66, 9),
+      ...of(20, 3),
+    ]);
+  });
+
+  it("leaves out the breath before the first word and keeps the word's consonant", () => {
+    expect(windows(quiet(9), breath(30), quiet(4), consonant(5), voice(4))).toEqual([
+      ...of(20, 3),
+      ...of(130, 5),
+      ...of(1000, 4),
+    ]);
+  });
+
+  it("starts at most 230 ms before the voice where a breath runs into it", () => {
+    expect(windows(breath(40), voice(4))).toEqual([...of(400, 23), ...of(1000, 4)]);
+  });
+
+  it("starts and ends with the file where the voice does", () => {
+    expect(windows(quiet(2), voice(4))).toEqual([...of(20, 2), ...of(1000, 4)]);
   });
 
   it("is refused where its file is shorter than it says", () => {
