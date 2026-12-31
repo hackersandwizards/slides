@@ -6,7 +6,7 @@ describe("--help", () => {
   for (const [script, flags] of [
     ["density.ts", ["--site", "--serve"]],
     ["usage.ts", ["--out", "--check"]],
-    ["narrate.ts", ["--voice"]],
+    ["narrate.ts", ["<out folder>"]],
     ["video.ts", ["--format", "--chapter", "--from", "--to", "--slides"]],
     ["render-pptx.ts", ["--assets", "--strict", "--embed-fonts"]],
   ] as const)

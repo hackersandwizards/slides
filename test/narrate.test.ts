@@ -8,7 +8,6 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
-  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -16,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { rejection } from "@hackersandwizards/scaffolding/rejection";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { download } from "../scripts/narrated/speech";
+import { download, trimmedClip } from "../scripts/narrated/speech";
 import { layTimeline } from "../scripts/narrated/timeline";
 import type { Narration } from "../types/slide";
 
@@ -24,31 +23,53 @@ const dir = mkdtempSync(join(tmpdir(), "slides-narrate-"));
 afterAll(() => rmSync(dir, { recursive: true }));
 
 // The command with stand-ins for the voice and the encoder: a clip of 0.1 s per letter in place of
-// Kokoro, whose model the cache folder pretends to hold, and the samples themselves as the audio.
+// audio.cpp, which the cache folder pretends to hold with its model, and the samples themselves as the audio.
 const tools = join(dir, "bin");
 const cache = join(dir, "node_modules/.cache/slides-narrate");
 mkdirSync(tools);
-mkdirSync(cache, { recursive: true });
-for (const file of ["beb0d1848dee9a49-kokoro-v1.0.onnx", "bca610b8308e8d99-voices-v1.0.bin"])
-  writeFileSync(join(cache, file), "");
-const tool = (name: string, body: string) => {
-  writeFileSync(join(tools, name), `#!/usr/bin/env bun\n${body}`);
-  chmodSync(join(tools, name), 0o755);
+const runtimes = [
+  "6c01ed5f6a6a6add-audio-v0.9.9-bin-ubuntu-x64-vulkan-portable",
+  "bf02f66333e74a22-audio-v0.9.9-bin-macos-arm64-metal",
+].map((name) => join(cache, name));
+for (const folder of runtimes) mkdirSync(folder, { recursive: true });
+writeFileSync(join(cache, "92641a8022d521ef-qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf"), "");
+const tool = (folder: string, name: string, body: string) => {
+  writeFileSync(join(folder, name), `#!/usr/bin/env bun\n${body}`);
+  chmodSync(join(folder, name), 0o755);
 };
-tool(
-  "uv",
-  `const { clips } = await Bun.stdin.json();
-if (clips.some(({ text }) => text === "Hang.")) {
+/** A mono WAV file at 24 kHz of these samples. */
+const wav = (samples: number[]) => {
+  const file = Buffer.alloc(44 + samples.length * 2);
+  file.write("RIFF", 0, "latin1");
+  file.write("WAVEfmt ", 8, "latin1");
+  file.write("data", 36, "latin1");
+  file.writeUInt32LE(samples.length * 2, 40);
+  samples.forEach((sample, i) => file.writeInt16LE(sample, 44 + i * 2));
+  return file;
+};
+for (const folder of runtimes)
+  tool(
+    folder,
+    "audiocpp_cli",
+    `const after = (flag) => process.argv[process.argv.indexOf(flag) + 1];
+const requests = await Bun.file(after("--request-sequence")).json();
+if (requests.some(({ text }) => text === "Hang.")) {
   await Bun.write("hanging", String(process.pid));
   await Bun.sleep(60_000);
 }
-for (const { text, out } of clips) await Bun.write(out, new Uint8Array(4800 * text.length));
-const { UV_CACHE_DIR, UV_PYTHON_INSTALL_DIR, TMPDIR } = process.env;
-await Bun.write("speaker-env.json", JSON.stringify({ UV_CACHE_DIR, UV_PYTHON_INSTALL_DIR, TMPDIR }));
-await Bun.write("spoken.json", JSON.stringify(clips.map((clip) => clip.text)));`,
-);
+for (const { id, text } of requests) {
+  const bytes = 4800 * text.length;
+  const file = Buffer.alloc(44 + bytes, text === "Silent." ? 0 : 16);
+  file.write("data", 36, "latin1");
+  file.writeUInt32LE(bytes, 40);
+  await Bun.write(after("--out-dir") + "/" + id + ".wav", file);
+}
+await Bun.write("spoken.json", JSON.stringify(requests.map(({ text }) => text)));
+await Bun.write("languages.json", JSON.stringify(requests.map(({ language }) => language)));`,
+  );
 // Broken half way through its file, as by a full disk.
 tool(
+  tools,
   "ffmpeg",
   `await Bun.write(process.argv.at(-1), await Bun.stdin.bytes());
 if (await Bun.file("ffmpeg-fails").exists()) process.exit(3);`,
@@ -58,9 +79,9 @@ const COMMAND = join(__dirname, "../scripts/narrate.ts");
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/.test(k)));
 const inside = { cwd: dir, env: { ...env, PATH: `${tools}:${env.PATH}` } };
 const input = (deck: object) => JSON.stringify({ name: "Spoken", lang: "en", ...deck });
-const narrate = (deck: object, ...options: string[]) => {
+const narrate = (deck: object) => {
   rmSync(join(dir, "spoken.json"), { force: true });
-  return spawnSync("bun", [COMMAND, "-", "out", ...options], {
+  return spawnSync("bun", [COMMAND, "-", "out"], {
     ...inside,
     input: input(deck),
     encoding: "utf8",
@@ -106,7 +127,7 @@ describe("slides-narrate", () => {
     narrate(deck);
     expect(JSON.parse(written("spoken.json"))).toEqual(["One.", "M C P.", "Two."]);
     const narration = JSON.parse(written("out/narration.json")) as Narration;
-    expect(narration).toMatchObject({ audio: "narration.m4a", voice: "am_michael" });
+    expect(narration).toMatchObject({ audio: "narration.m4a", voice: "narrator" });
 
     const second = narrate({ ...deck, slides: [say("One."), say("MCP.", "Three.")] });
     expect(JSON.parse(written("spoken.json"))).toEqual(["Three."]);
@@ -114,17 +135,18 @@ describe("slides-narrate", () => {
     expect(written("out/narration.vtt")).toContain("\nThree.\n");
   });
 
-  it("speaks everything again in another voice", () => {
-    narrate({ slides: [say("Same.")] });
-    narrate({ slides: [say("Same.")] }, "--voice", "bf_emma");
-    expect(JSON.parse(written("spoken.json"))).toEqual(["Same."]);
+  it("speaks a sentence again in the deck's other language", () => {
+    narrate({ slides: [say("Autopilot.")] });
+    expect(JSON.parse(written("languages.json"))).toEqual(["en"]);
+    narrate({ lang: "de", slides: [say("Autopilot.")] });
+    expect(JSON.parse(written("languages.json"))).toEqual(["de"]);
   });
 
   it.each([
     {
-      given: "a German deck",
-      deck: { lang: "de", slides: [say("Hallo.")] },
-      says: /is in de.*lang to en/,
+      given: "a sentence the voice leaves silent",
+      deck: { slides: [say("Silent.")] },
+      says: /said nothing for "Silent\."\. Reword/,
     },
     {
       given: "a deck without say",
@@ -153,20 +175,28 @@ describe("slides-narrate", () => {
     expect(status).toBe(1);
     expect(stderr).toMatch(says);
   });
+});
 
-  it("refuses a voice of another language", () => {
-    const { status, stderr } = narrate({ slides: [say("One.")] }, "--voice", "jf_alpha");
-    expect(status).toBe(1);
-    expect(stderr).toContain("Pass --voice af_…, am_…, bf_… or bm_…");
+describe("a clip", () => {
+  // Windows of 10 ms are 240 samples; the voice is a constant 1000 of 32768, about -30 dB.
+  const quiet = (windows: number) => Array<number>(windows * 240).fill(20);
+  const voice = (windows: number) => Array<number>(windows * 240).fill(1000);
+
+  it("keeps 50 ms around the voice and every pause within it", () => {
+    const clip = trimmedClip(
+      wav([...quiet(40), ...voice(3), ...quiet(30), ...voice(2), ...quiet(60)]),
+    );
+    expect(clip.length).toBe((5 + 3 + 30 + 2 + 5) * 480);
+    expect(clip.readInt16LE(5 * 480 - 2)).toBe(20);
+    expect(clip.readInt16LE(5 * 480)).toBe(1000);
   });
 
-  it("keeps everything the voice installs inside the ignored cache", () => {
-    narrate({ slides: [say("Kept inside.")] });
-    const speaker = JSON.parse(written("speaker-env.json")) as Record<string, string>;
-    const inCache = ["UV_CACHE_DIR", "UV_PYTHON_INSTALL_DIR", "TMPDIR"].filter((name) =>
-      speaker[name].startsWith(realpathSync(cache)),
-    );
-    expect(inCache).toEqual(["UV_CACHE_DIR", "UV_PYTHON_INSTALL_DIR", "TMPDIR"]);
+  it("starts and ends with the file where the voice does", () => {
+    expect(trimmedClip(wav([...quiet(2), ...voice(4)])).length).toBe(6 * 480);
+  });
+
+  it("is empty where the voice says nothing", () => {
+    expect(trimmedClip(wav(quiet(50))).length).toBe(0);
   });
 });
 
@@ -209,7 +239,10 @@ describe("the model's download", () => {
   const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
   const fetched = async (name: string, content: string) => {
     await using owned = new AsyncDisposableStack();
-    return readFileSync(await download(owned, { name, sha256: sha256(content) }, dir), "utf8");
+    return readFileSync(
+      await download(owned, { url: `https://models.test/${name}`, sha256: sha256(content) }, dir),
+      "utf8",
+    );
   };
   afterEach(() => vi.unstubAllGlobals());
 

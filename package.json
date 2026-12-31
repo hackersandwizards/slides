@@ -53,8 +53,6 @@
     "scripts/pins.ts",
     "scripts/usage.ts",
     "scripts/narrate.ts",
-    "scripts/narrate-speak.py",
-    "scripts/narrate-speak.py.lock",
     "scripts/narrated",
     "scripts/video.ts",
     "scripts/render-pptx.ts",
@@ -243,7 +241,12 @@
       {
         "check": "confidential",
         "path": "catalog/narration/narration.m4a",
-        "reason": "the specimen deck's narration, 54 s of a synthetic voice reading the sentences catalog/narration/narration.json holds, which slides-narrate wrote from the fictional deck"
+        "reason": "the specimen deck's narration, 52 s of a synthetic voice reading the sentences catalog/narration/narration.json holds, which slides-narrate wrote from the fictional deck"
+      },
+      {
+        "check": "confidential",
+        "path": "scripts/narrated/voice.wav",
+        "reason": "the voice slides-narrate speaks in, 11 s of a synthetic voice saying the two sentences VOICE.text in scripts/narrated/speech.ts holds"
       },
       {
         "check": "confidential",

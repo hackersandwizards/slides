@@ -1,24 +1,49 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import {
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, join } from "node:path";
+import { pipeline } from "node:stream/promises";
 import { type Owned, publish } from "./command";
 import { startTool } from "./tool";
 
-/** The clips' samples a second: Kokoro's own rate, 16-bit mono. */
+/** The clips' samples a second: the model's own rate, 16-bit mono. */
 export const SAMPLE_RATE = 24_000;
 
-const RELEASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/";
-const MODEL = {
-  name: "kokoro-v1.0.onnx",
-  sha256: "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+interface Download {
+  url: string;
+  sha256: string;
+}
+
+const RELEASE = "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-";
+/** audio.cpp, which runs the model on the graphics card, or on the processor without one. */
+const RUNTIMES: Partial<Record<string, Download>> = {
+  "linux-x64": {
+    url: `${RELEASE}ubuntu-x64-vulkan-portable.tar.gz`,
+    sha256: "6c01ed5f6a6a6add1d15978ed91f4e229f0f10bbaa7f4a7eb1dd98f7ad8a4564",
+  },
+  "darwin-arm64": {
+    url: `${RELEASE}macos-arm64-metal.tar.gz`,
+    sha256: "bf02f66333e74a22cf30423e9780e4a00f6de9c61ca3236073895c3ef4098e25",
+  },
 };
-const VOICES = {
-  name: "voices-v1.0.bin",
-  sha256: "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+const MODEL: Download = {
+  url: "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/main/Qwen3-TTS-12Hz-1.7B-Base-GGUF/qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf",
+  sha256: "92641a8022d521efd79a5db45e952589b3f2b781680f9abfcf26f075d37b86c6",
 };
-const SPEAKER = join(import.meta.dirname, "..", "narrate-speak.py");
+/** The voice the model speaks in: a synthetic one, made from a description, and what it says. */
+const VOICE = {
+  recording: join(import.meta.dirname, "voice.wav"),
+  text: "Good evening, and welcome back. Tonight we take our time with one simple question: what changes when a machine writes the code, and a person decides what is worth building?",
+};
+const SEED = 7;
 
 const sha256 = (data: string | Uint8Array) => createHash("sha256").update(data).digest("hex");
 
@@ -33,54 +58,140 @@ function cacheDir(): string {
   return dir;
 }
 
-/** The file as this version was built with it. Its digest is in its name, so one that is there is
- *  the right one. */
-export async function download(owned: Owned, { name, sha256: digest }: typeof MODEL, dir: string) {
-  const path = join(dir, `${digest.slice(0, 16)}-${name}`);
+/** The digest is in the name, so a file that is there is the right one. */
+const kept = (dir: string, { url, sha256: digest }: Download) =>
+  join(dir, `${digest.slice(0, 16)}-${basename(url)}`);
+
+/** The file as this version was built with it. */
+export async function download(owned: Owned, file: Download, dir: string) {
+  const path = kept(dir, file);
   if (existsSync(path)) return path;
-  console.error(`Fetching ${name} once, into ${dir}`);
-  const response = await fetch(RELEASE + name);
-  if (!response.ok) throw new Error(`HTTP ${response.status} for ${RELEASE}${name}`);
-  const data = new Uint8Array(await response.arrayBuffer());
-  if (sha256(data) !== digest)
-    throw new Error(
-      `${RELEASE}${name} is not the file this version was built with, so it was not kept. Run the command again; if it stays, the release changed and scripts/narrated/speech.ts needs its new checksum after a review.`,
-    );
-  await publish(owned, [path], ([part]) => writeFile(part, data));
+  console.error(`Fetching ${basename(file.url)}`);
+  const response = await fetch(file.url);
+  if (!response.ok || !response.body) throw new Error(`HTTP ${response.status} for ${file.url}`);
+  const { body } = response;
+  const digest = createHash("sha256");
+  await publish(owned, [path], async ([part]) => {
+    const hashed = async function* () {
+      for await (const chunk of body) {
+        digest.update(chunk);
+        yield chunk;
+      }
+    };
+    await pipeline(hashed, createWriteStream(part));
+    if (digest.digest("hex") !== file.sha256)
+      throw new Error(
+        `${file.url} is not the file this version was built with, so it was not kept. Run the command again; if it stays, the file changed and scripts/narrated/speech.ts needs its new checksum after a review.`,
+      );
+  });
   return path;
 }
 
-/** Each sentence as a PCM clip, spoken only where the cache holds none for this voice and text. */
+/** The folder of audio.cpp for this machine, unpacked once. */
+async function runtime(owned: Owned, dir: string, temporary: string): Promise<string> {
+  const machine = `${process.platform}-${process.arch}`;
+  const file = RUNTIMES[machine];
+  if (!file)
+    throw new Error(
+      `The voice does not run on ${machine}. Run the command on one of: ${Object.keys(RUNTIMES).join(", ")}.`,
+    );
+  const folder = kept(dir, file).replace(/\.tar\.gz$/, "");
+  if (existsSync(folder)) return folder;
+  const archive = await download(owned, file, temporary);
+  await publish(owned, [folder], async ([part]) => {
+    mkdirSync(part);
+    const tar = startTool(owned, ["tar", "-xzf", archive, "-C", part], {
+      install: "Install tar and run again.",
+    });
+    await tar.done();
+  });
+  return folder;
+}
+
+/** What counts as silence, as a share of full scale (-45 dB), read over 10 ms at a time. */
+const SILENCE = 10 ** (-45 / 20);
+const WINDOW = SAMPLE_RATE / 100;
+/** The windows kept around the sound, so that no first or last consonant is clipped. */
+const MARGIN = 5;
+
+/** The samples of a WAV file, without the silence the model leaves around a sentence, which
+ *  runs to a second and more: the timeline sets the pauses. */
+export function trimmedClip(wav: Buffer): Buffer {
+  const start = wav.indexOf("data", 12, "latin1") + 8;
+  const pcm = wav.subarray(start, start + wav.readUInt32LE(start - 4));
+  const bytes = WINDOW * 2;
+  const loud = Array.from({ length: Math.ceil(pcm.length / bytes) }, (_, i) => {
+    const part = pcm.subarray(i * bytes, (i + 1) * bytes);
+    let sum = 0;
+    for (let at = 0; at + 1 < part.length; at += 2) sum += (part.readInt16LE(at) / 32768) ** 2;
+    return Math.sqrt((sum * 2) / part.length) > SILENCE;
+  });
+  const first = loud.indexOf(true);
+  if (first < 0) return Buffer.alloc(0);
+  return pcm.subarray(
+    Math.max(0, first - MARGIN) * bytes,
+    (loud.lastIndexOf(true) + 1 + MARGIN) * bytes,
+  );
+}
+
+/** Speaks the sentences in one go, the model loaded once, and gives their clips in that order. */
+async function synthesize(
+  owned: Owned,
+  sentences: string[],
+  { dir, language }: { dir: string; language: string },
+): Promise<Buffer[]> {
+  // What the run writes on the way, gone with it.
+  const temporary = mkdtempSync(join(dir, "run-"));
+  owned.defer(() => rmSync(temporary, { recursive: true, force: true }));
+  const program = join(await runtime(owned, dir, temporary), "audiocpp_cli");
+  const model = await download(owned, MODEL, dir);
+  const requests = sentences.map((text, i) => ({
+    id: String(i),
+    text,
+    language,
+    voice_ref: VOICE.recording,
+    reference_text: VOICE.text,
+    seed: SEED,
+  }));
+  const list = join(temporary, "requests.json");
+  writeFileSync(list, JSON.stringify(requests));
+  const work = ["--family", "qwen3_tts", "--task", "clon", "--model", model, "--backend", "best"];
+  const files = ["--request-sequence", list, "--out-dir", temporary];
+  console.error(`Speaking ${sentences.length} sentences`);
+  const speaker = startTool(owned, [program, ...work, ...files], {
+    install: `Delete ${dir} and run again.`,
+  });
+  await speaker.done();
+  return sentences.map((text, i) => {
+    const clip = trimmedClip(readFileSync(join(temporary, `${i}.wav`)));
+    if (clip.length) return clip;
+    throw new Error(
+      `The voice said nothing for "${text}". Reword the sentence or give a word of it another reading in the deck's pronunciations.`,
+    );
+  });
+}
+
+/** Each sentence as a PCM clip, spoken only where the cache holds none for this text. */
 export async function speak(
   owned: Owned,
   sentences: string[],
-  voice: string,
+  language: string,
 ): Promise<{ clips: Buffer[]; spoken: number }> {
   const dir = cacheDir();
-  // The speaker's own text and lock name the package versions, so a raise speaks anew.
-  const versions = [SPEAKER, `${SPEAKER}.lock`].map((path) => sha256(readFileSync(path)));
+  const voice = [RELEASE, MODEL.sha256, sha256(readFileSync(VOICE.recording)), VOICE.text, SEED];
   const wanted = sentences.map((text) => {
-    const key = sha256(JSON.stringify([MODEL.sha256, VOICES.sha256, versions, voice, text]));
+    const key = sha256(JSON.stringify([voice, language, text]));
     return { text, out: join(dir, "clips", `${key}.pcm`) };
   });
   const absent = wanted.filter(({ out }) => !existsSync(out));
   const missing = [...new Map(absent.map((clip) => [clip.out, clip])).values()];
   if (missing.length) {
-    const model = await download(owned, MODEL, dir);
-    const voices = await download(owned, VOICES, dir);
-    // What Python and the speaker write on the way, gone with the run.
-    const temporary = mkdtempSync(join(dir, "run-"));
-    owned.defer(() => rmSync(temporary, { recursive: true, force: true }));
-    const speaker = startTool(owned, ["uv", "run", "--quiet", "--locked", "--script", SPEAKER], {
-      install: "Install it (https://docs.astral.sh/uv/) and run again.",
-      env: {
-        TMPDIR: temporary,
-        UV_CACHE_DIR: join(dir, "uv"),
-        UV_PYTHON_INSTALL_DIR: join(dir, "python"),
-      },
-    });
-    await speaker.write(JSON.stringify({ model, voices, voice, clips: missing }));
-    await speaker.done();
+    const texts = missing.map(({ text }) => text);
+    const spoken = await synthesize(owned, texts, { dir, language });
+    const outs = missing.map(({ out }) => out);
+    await publish(owned, outs, async (parts) =>
+      parts.forEach((part, i) => writeFileSync(part, spoken[i])),
+    );
   }
   return { clips: wanted.map(({ out }) => readFileSync(out)), spoken: missing.length };
 }

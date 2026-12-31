@@ -29,7 +29,7 @@ const deck: Presentation = {
 const narration: Narration = {
   audio: "narration.m4a",
   duration: 10,
-  voice: "am_michael",
+  voice: "narrator",
   slides: [
     {
       slide: 0,

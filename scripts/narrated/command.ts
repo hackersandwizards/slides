@@ -46,7 +46,7 @@ export async function publish(
     join(dirname(file), `.${crypto.randomUUID()}-${basename(file)}`),
   );
   for (const file of targets) mkdirSync(dirname(file), { recursive: true });
-  owned.defer(() => parts.forEach((part) => rmSync(part, { force: true })));
+  owned.defer(() => parts.forEach((part) => rmSync(part, { recursive: true, force: true })));
   await write(parts);
   parts.forEach((part, i) => renameSync(part, targets[i]));
 }

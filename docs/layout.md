@@ -79,10 +79,10 @@ What each folder and module of the engine holds. The import layers and the publi
   on Linux or PowerPoint on macOS (ask before opening it), and `render-pptx-sheet.py` assembles
   the PNG contact sheets.
 - `scripts/narrate.ts` is `slides-narrate`: `narrated/speech.ts` keeps the model and the clips and runs
-  `narrate-speak.py`, which speaks with Kokoro under its lock file, `narrated/timeline.ts` lays the
+  audio.cpp, which speaks with Qwen3-TTS in the voice of `narrated/voice.wav`, `narrated/timeline.ts` lays the
   clips and reads the times off them. `slides-narrate` and `slides-video` share `narrated/command.ts`,
   which ends whatever a run started and names its files once they are whole, `narrated/tool.ts`, which
-  runs `uv` and `ffmpeg`, and `narrated/input.ts`, which checks the deck and the `Narration`.
+  runs them and `ffmpeg`, and `narrated/input.ts`, which checks the deck and the `Narration`.
 - `scripts/video.ts` is `slides-video`: `narrated/clip.ts` reads the command line,
   `narrated/stage.ts` opens the deck's page and moves it to a slide, read off the `data-at` that
   `DeckView` keeps on the page's root, `narrated/clock.js` stops the page's time and moves it, and

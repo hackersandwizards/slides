@@ -1,29 +1,29 @@
 {
   "audio": "narration.m4a",
-  "duration": 54.524,
-  "voice": "am_michael",
+  "duration": 51.8,
+  "voice": "narrator",
   "slides": [
     {
       "slide": 0,
       "chapter": "Opening",
       "start": 0,
-      "end": 5.323,
+      "end": 5.31,
       "cues": [
         {
           "at": 0,
-          "dur": 4.523,
+          "dur": 4.51,
           "text": "Welcome to the slide catalog, the deck that shows every slide once."
         }
       ]
     },
     {
       "slide": 25,
-      "start": 5.323,
-      "end": 13.419,
+      "start": 5.31,
+      "end": 12.54,
       "cues": [
         {
-          "at": 5.323,
-          "dur": 7.296,
+          "at": 5.31,
+          "dur": 6.43,
           "text": "Here an agent adds one option to a fictional repository, runs the tests and opens a pull request."
         }
       ]
@@ -31,44 +31,44 @@
     {
       "slide": 39,
       "chapter": "How a ticket travels",
-      "start": 13.419,
-      "end": 33.301,
+      "start": 12.54,
+      "end": 31.04,
       "cues": [
         {
-          "at": 13.419,
-          "dur": 2.24,
+          "at": 12.54,
+          "dur": 1.94,
           "text": "A ticket passes four stations."
         },
         {
-          "at": 16.009,
-          "dur": 2.795,
+          "at": 14.83,
+          "dur": 2.35,
           "text": "Intake gives it a template and an owner."
         },
         {
-          "at": 19.153,
-          "dur": 5.352,
+          "at": 17.53,
+          "dur": 5.2,
           "text": "The plan names the steps, the checks and the risks, before anyone writes code."
         },
         {
-          "at": 24.855,
-          "dur": 3.605,
+          "at": 23.08,
+          "dur": 3.46,
           "text": "The build starts with a test and moves in small commits."
         },
         {
-          "at": 28.811,
-          "dur": 3.691,
+          "at": 26.89,
+          "dur": 3.35,
           "text": "It ships behind a flag, once a person has reviewed it."
         }
       ]
     },
     {
       "slide": 47,
-      "start": 33.301,
-      "end": 37.707,
+      "start": 31.04,
+      "end": 35.46,
       "cues": [
         {
-          "at": 33.301,
-          "dur": 3.605,
+          "at": 31.04,
+          "dur": 3.62,
           "text": "So the plan comes first, and CLAUDE.md says so.",
           "spoken": "So the plan comes first, and Claude M D says so."
         }
@@ -76,12 +76,12 @@
     },
     {
       "slide": 75,
-      "start": 37.707,
-      "end": 42.197,
+      "start": 35.46,
+      "end": 40.85,
       "cues": [
         {
-          "at": 37.707,
-          "dur": 3.691,
+          "at": 35.46,
+          "dur": 4.59,
           "text": "Every week runs the same loop: plan, build, review."
         }
       ]
@@ -89,34 +89,34 @@
     {
       "slide": 95,
       "chapter": "Review that starts from green",
-      "start": 42.197,
-      "end": 46.667,
+      "start": 40.85,
+      "end": 45.1,
       "cues": [
         {
-          "at": 42.197,
-          "dur": 3.669,
+          "at": 40.85,
+          "dur": 3.45,
           "text": "Now a level deeper, into the tactics of every day."
         }
       ]
     },
     {
       "slide": 138,
-      "start": 46.667,
-      "end": 54.524,
+      "start": 45.1,
+      "end": 51.8,
       "cues": [
         {
-          "at": 46.667,
-          "dur": 2.005,
+          "at": 45.1,
+          "dur": 1.68,
           "text": "The board opens the sprint."
         },
         {
-          "at": 49.022,
-          "dur": 1.707,
+          "at": 47.13,
+          "dur": 1.19,
           "text": "It feeds one chart."
         },
         {
-          "at": 51.079,
-          "dur": 2.645,
+          "at": 48.67,
+          "dur": 2.33,
           "text": "And behind each card stands the code."
         }
       ]

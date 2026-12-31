@@ -6,12 +6,9 @@ import type { Owned } from "./command";
 export function startTool(
   owned: Owned,
   [command, ...args]: string[],
-  { install, env }: { install: string; env?: Record<string, string> },
+  { install }: { install: string },
 ) {
-  const child = spawn(command, args, {
-    stdio: ["pipe", "inherit", "inherit"],
-    env: { ...process.env, ...env },
-  });
+  const child = spawn(command, args, { stdio: ["pipe", "ignore", "inherit"] });
   const ended = new Promise<string | undefined>((resolve) => {
     child.on("error", () => resolve(`${command} did not start. ${install}`));
     child.on("close", (code) =>

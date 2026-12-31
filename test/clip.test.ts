@@ -15,7 +15,7 @@ const slide = (n: number, [start, end]: [number, number], chapter?: string) => (
 const narration: Narration = {
   audio: "narration.m4a",
   duration: 100,
-  voice: "am_michael",
+  voice: "narrator",
   slides: [
     slide(0, [0, 20], "Opening"),
     slide(4, [20, 70], "The Loop"),

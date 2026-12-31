@@ -44,7 +44,7 @@ afterAll(() => owned.disposeAsync());
 const narration: Narration = {
   audio: "none.m4a",
   duration: 5,
-  voice: "am_michael",
+  voice: "narrator",
   slides: [
     {
       slide: 39,
