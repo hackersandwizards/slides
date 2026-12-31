@@ -43,6 +43,9 @@ describe("serveDir", () => {
     [{}, [200, null, "0123456789"]],
     [{ range: "bytes=2-4" }, [206, "bytes 2-4/10", "234"]],
     [{ range: "bytes=7-" }, [206, "bytes 7-9/10", "789"]],
+    [{ range: "bytes=9-" }, [206, "bytes 9-9/10", "9"]],
+    [{ range: "bytes=10-" }, [416, "bytes */10", ""]],
+    [{ range: "bytes=4-2" }, [200, null, "0123456789"]],
   ])("answers a recording asked for with %j", async (headers, expected) => {
     writeFileSync(join(dir, "a.m4a"), "0123456789");
     const served = await serveDir(dir);

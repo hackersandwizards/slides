@@ -1,6 +1,7 @@
 import { createReadStream, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
+import { Readable } from "node:stream";
 
 const TYPES: Record<string, string> = {
   ".css": "text/css",
@@ -34,16 +35,22 @@ export function decodeRequestPath(rawUrl: string): string | null {
   }
 }
 
-/** Heads the answer with a file and opens it, whole or the range asked for: a browser seeks only in
- *  a recording whose host answers ranges. */
+/** Heads the answer with a file and opens it, whole or the range asked for, nothing for a range
+ *  past its end: a browser seeks only in a recording whose host answers ranges. */
 function openFile(file: string, request: IncomingMessage, response: ServerResponse) {
   const { size } = statSync(file);
   const range = request.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
   response.setHeader("Content-Type", TYPES[extname(file)] ?? "text/html");
   response.setHeader("Accept-Ranges", "bytes");
-  if (!range) return createReadStream(file);
-  const start = Number(range[1]);
-  const end = Math.min(Number(range[2] || size - 1), size - 1);
+  const start = Number(range?.[1]);
+  const end = Math.min(Number(range?.[2] || size - 1), size - 1);
+  if (start >= size) {
+    response.statusCode = 416;
+    response.setHeader("Content-Range", `bytes */${size}`);
+    return Readable.from([]);
+  }
+  // Without a range, or with one that ends before it starts, which counts as none.
+  if (!(start <= end)) return createReadStream(file);
   response.statusCode = 206;
   response.setHeader("Content-Range", `bytes ${start}-${end}/${size}`);
   return createReadStream(file, { start, end });
