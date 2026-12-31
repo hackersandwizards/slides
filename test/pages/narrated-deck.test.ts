@@ -113,7 +113,8 @@ it(
     await recordingStands(page, { paused: false, rate: 2, from: 4, to: 10 });
     expect(await page.$eval(PLAY, (play) => play.ariaLabel)).toBe("Pause");
     await clickInDeck(page, "video");
-    await recordingStands(page, { paused: true, rate: 2, from: 4, to: 11 });
+    // Short of its end at 10.6 s, where a recording left running would rest too.
+    await recordingStands(page, { paused: true, rate: 2, from: 4, to: 10 });
     await page.done();
   },
   limit(30_000),
