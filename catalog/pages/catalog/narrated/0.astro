@@ -1,0 +1,22 @@
+---
+import { DeckView } from "../../../../components/deck/DeckView";
+import { deckLang } from "../../../../lib/slide-utils";
+import { slideCatalog } from "../../../../specimen/slide-catalog";
+import slidesCss from "../../../../styles/slides.css?url";
+import { NARRATED } from "../../../narration";
+
+// The deck page the NarratedDeck story frames. It opens on the first slide and moves from there.
+---
+
+<!doctype html>
+<html lang={deckLang(slideCatalog)} class="hw-focus-ring">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>{slideCatalog.name}, @hackersandwizards/slides</title>
+    <link rel="stylesheet" href={slidesCss} />
+  </head>
+  <body>
+    <DeckView presentation={slideCatalog} index={0} basePath={NARRATED} client:load />
+  </body>
+</html>

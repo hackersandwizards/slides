@@ -18,9 +18,17 @@ const PATH = defined(process.env.PATH, "process PATH")
   .join(":");
 // The counts name client decks, so only the dev server reads SLIDES_USAGE: these two files are
 // invented, as every figure in this public repository must be. With Vitest's VITEST=true
-// inherited, Astro's dev server never answered the page.
+// inherited, Astro's dev server never answered the page, and its empty SSR reads as a build for the
+// browser in `import.meta.env.SSR`.
 const SLIDES_USAGE = ["a", "b"].map((f) => `test/fixtures/usage-${f}.json`).join(",");
-const usageEnv = { ...process.env, PATH, NODE: undefined, VITEST: undefined, SLIDES_USAGE };
+const usageEnv = {
+  ...process.env,
+  PATH,
+  NODE: undefined,
+  VITEST: undefined,
+  SSR: undefined,
+  SLIDES_USAGE,
+};
 
 const freePort = () =>
   new Promise<number>((resolve) => {

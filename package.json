@@ -25,6 +25,7 @@
     "./lib/deck-edit-server": "./lib/deck-edit-server.ts",
     "./lib/logo": "./lib/logo.ts",
     "./lib/markdown": "./lib/markdown.tsx",
+    "./lib/narrated-deck": "./lib/narrated-deck.ts",
     "./lib/narration": "./lib/narration.ts",
     "./lib/slide-components": "./components/slide-components.ts",
     "./lib/slide-utils": "./lib/slide-utils.ts",
@@ -32,6 +33,7 @@
     "./lib/use-progressive-reveal": "./lib/use-progressive-reveal.ts",
     "./lib/vite": "./lib/vite.ts",
     "./types/slide": "./types/slide.ts",
+    "./styles/narrated-deck.css": "./styles/narrated-deck.css",
     "./styles/slides.css": "./styles/slides.css",
     "./styles/sources.css": "./styles/sources.css",
     "./styles/tokens.css": "./styles/tokens.css",
@@ -199,6 +201,7 @@
   "scaffolding": {
     "styles": [
       "./styles/slides.css",
+      "./styles/narrated-deck.css",
       "./styles/sources.css"
     ],
     "allow": [
@@ -236,6 +239,11 @@
         "check": "confidential",
         "path": "specimen/slide-catalog/agent-session.mp4",
         "reason": "the specimen's video, a fictional terminal session in a repository named acme/payments (an agent adds a CSV header option, runs 214 tests, opens a pull request): 10.6 s, no audio, read at two frames a second of its 266"
+      },
+      {
+        "check": "confidential",
+        "path": "catalog/narration/narration.m4a",
+        "reason": "the specimen deck's narration, 54 s of a synthetic voice reading the sentences catalog/narration/narration.json holds, which slides-narrate wrote from the fictional deck"
       },
       {
         "check": "confidential",

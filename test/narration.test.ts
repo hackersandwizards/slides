@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  captionParts,
   narrationAt,
   narrationChapters,
   narrationScript,
@@ -160,4 +161,31 @@ Ship it.
 it("reads where a deck page stands, and nothing before the page takes the keys", () => {
   expect(readDeckMark("39 139 1 3")).toEqual({ slide: 39, slides: 139, open: 1, steps: 4 });
   expect(readDeckMark(undefined)).toBeUndefined();
+});
+
+describe("captionParts", () => {
+  const parts = (text: string) => captionParts({ at: 10, dur: 10, text });
+
+  it("keeps a sentence that fits whole", () => {
+    expect(parts("Short.")).toEqual([{ at: 10, text: "Short." }]);
+  });
+
+  it("breaks a longer one after its punctuation, each part in time with its words", () => {
+    const [first, second, ...rest] = parts(
+      "The plan names the steps, the checks and the risks, before anyone writes code in it.",
+    );
+    expect([first.text, second.text]).toEqual([
+      "The plan names the steps, the checks and the risks,",
+      "before anyone writes code in it.",
+    ]);
+    expect(rest).toEqual([]);
+    expect(second.at).toBeCloseTo(10 + (10 * 52) / 84);
+  });
+
+  it("loses no word, and passes the limit only for a word longer than it", () => {
+    const long = `${"word ".repeat(40)}${"x".repeat(90)} end`;
+    const texts = parts(long).map(({ text }) => text);
+    expect(texts.join(" ")).toBe(long);
+    expect(texts.filter((text) => text.length > 60)).toEqual(["x".repeat(90)]);
+  });
 });

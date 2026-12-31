@@ -15,7 +15,7 @@ const SLIDES_CSS = readFileSync(join(ROOT, "styles", "slides.css"), "utf8");
 const BESIDE = [...SLIDES_CSS.matchAll(/@import "\.\.\/(components\/[^"]+\.css)"/g)].map(
   ([, f]) => f,
 );
-const STYLESHEETS = ["styles/slides.css", ...BESIDE];
+const STYLESHEETS = ["styles/slides.css", "styles/narrated-deck.css", ...BESIDE];
 // Motion interpolates the numbers inside a filter or an observer margin, which a custom property
 // hides from it, and these keyframes move only a fade, never a slide's resting layout.
 const MOTION = new Set(["components/ui/blur-fade.tsx"]);

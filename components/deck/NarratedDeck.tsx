@@ -1,0 +1,226 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { toggleFullscreen } from "../../lib/fullscreen";
+import type { NarratedDeckProps } from "../../lib/narrated-deck";
+import { FRAME_NAME, followNarration } from "../../lib/narrated-frame";
+import { NarratedPlayer, type PlayerState } from "../../lib/narrated-player";
+import { keyAction } from "../../lib/narrated-text";
+import { PlayerControls, type PlayerActions, type PlayerList } from "../narrated/PlayerControls";
+import { PlayerContents, PlayerTranscript } from "../narrated/PlayerLists";
+import { PlayerRange } from "../narrated/PlayerRange";
+
+// Loaded in the browser alone: brand ships it as TypeScript, which a server outside the bundler
+// does not read.
+const behaviour = () => import("@hackersandwizards/brand/elements/behaviour.ts");
+
+/** How far up a toast has to stand to leave the caption and the controls free: nothing where the
+ *  controls end above the window's lower edge, as on a phone. */
+function toastOffset(): number {
+  const bar = document.querySelector(".hw-player-bar")?.getBoundingClientRect();
+  if (!bar || Math.floor(bar.bottom) < innerHeight) return 0;
+  const caption = document.querySelector(".hw-player-caption:not([hidden])");
+  return Math.max(0, innerHeight - (caption?.getBoundingClientRect() ?? bar).top);
+}
+
+/** Shows a toast, inside the player while that fills the screen, where the page's own region is
+ *  not drawn. */
+async function say(...message: Parameters<Awaited<ReturnType<typeof behaviour>>["toast"]>) {
+  const { toast } = await behaviour();
+  const shown = toast(...message);
+  const region = shown.parentElement;
+  region?.style.setProperty("--hw-toast-offset", `${toastOffset()}px`);
+  if (region) document.fullscreenElement?.append(region);
+  return shown;
+}
+
+const PROBLEMS: Record<NonNullable<PlayerState["problem"]>, string> = {
+  load: "The audio did not load. The slides and the transcript still work.",
+  refused: "The browser did not start the audio. Press play again.",
+};
+
+/** Says in words why nothing sounds, until playing works or the reader closes it. */
+function useProblem(player: NarratedPlayer, problem: PlayerState["problem"]) {
+  useEffect(() => {
+    if (!problem) return;
+    const action = { label: "Try again", run: () => void player.toggle() };
+    const shown = say(PROBLEMS[problem], { tone: "error", action });
+    return () => void shown.then((toast) => toast.remove());
+  }, [player, problem]);
+}
+
+/** The width from which a list stands on each side of the slide (brand's `elements/player.css`). */
+const BOTH_LISTS_REM = 75;
+
+/** Which lists are open. A player too narrow for both shows the one opened last. */
+function useLists(root: React.RefObject<HTMLElement | null>) {
+  const [chosen, setChosen] = useState<PlayerList[]>(["contents"]);
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    if (!root.current) return;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const observer = new ResizeObserver(([{ contentRect }]) =>
+      setWide(contentRect.width >= BOTH_LISTS_REM * rem),
+    );
+    observer.observe(root.current);
+    return () => observer.disconnect();
+  }, [root]);
+  const open = wide ? chosen : chosen.slice(-1);
+  const toggle = (list: PlayerList) =>
+    setChosen(open.includes(list) ? open.filter((o) => o !== list) : [...open, list]);
+  return { open, toggle };
+}
+
+/** Hands the focus to Play when the control that holds it switches off: a disabled one would take
+ *  the keys with it. */
+function useKeptFocus(root: React.RefObject<HTMLElement | null>, ended: boolean) {
+  useLayoutEffect(() => {
+    const focused = document.activeElement;
+    if (root.current?.contains(focused) && focused?.matches(":disabled"))
+      root.current.querySelector<HTMLElement>('[data-on="picture"]')?.focus();
+  }, [root, ended]);
+}
+
+/** Loads the pictures of the slide after this one, so it stands complete when its time comes. */
+function useNextPictures(player: NarratedPlayer, slide: number) {
+  useEffect(() => {
+    for (const src of player.deck.slides.at(slide + 1)?.images ?? []) new Image().src = src;
+  }, [player, slide]);
+}
+
+async function copyLink(player: NarratedPlayer) {
+  const link = player.link();
+  try {
+    await navigator.clipboard.writeText(link);
+    await say(player.getState().ended ? "Link copied" : "Link to this moment copied", {
+      tone: "success",
+    });
+  } catch {
+    await say(`The browser did not allow copying. The link: ${link}`, { tone: "error" });
+  }
+}
+
+/** Runs the page: the audio, the deck in its frame, and the keys pressed in either. */
+function useNarration(
+  player: NarratedPlayer,
+  frame: React.RefObject<HTMLIFrameElement | null>,
+  actions: PlayerActions,
+) {
+  useEffect(() => {
+    void behaviour().then(({ enhance }) => enhance());
+    function onKey(event: KeyboardEvent) {
+      const action = keyAction(event);
+      if (!action) return;
+      event.preventDefault();
+      actions[action]();
+    }
+    const disconnect = player.connect(new Audio());
+    const unfollow =
+      frame.current && followNarration(frame.current, player, { onKey, onClick: actions.toggle });
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      unfollow?.();
+      disconnect();
+    };
+  }, [player, frame, actions]);
+}
+
+interface PartProps {
+  player: NarratedPlayer;
+  state: PlayerState;
+  actions: PlayerActions;
+}
+
+/** What stands in the slide's place once the deck has ended. */
+function EndCard({ player, actions }: Omit<PartProps, "state">) {
+  const { end, lang } = player.deck;
+  return (
+    <div className="hw-player-end" lang={lang}>
+      <h2>{end.title}</h2>
+      <p>{end.text}</p>
+      <div className="hw-player-group" lang="en">
+        <button type="button" className="hw-button" onClick={actions.toggle}>
+          Watch again
+        </button>
+        <button type="button" className="hw-button" data-variant="secondary" onClick={actions.copy}>
+          Copy link
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Stage({ player, state, actions }: PartProps) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const { slides, basePath } = player.deck;
+  useNarration(player, frame, actions);
+  useNextPictures(player, state.slide);
+  return (
+    <div className="hw-player-stage">
+      <div className="hw-player-slide">
+        <div className="narrated-slide" style={{ visibility: state.ended ? "hidden" : undefined }}>
+          <iframe
+            ref={frame}
+            name={FRAME_NAME}
+            src={`${basePath}/${slides[0].slide}`}
+            title={`Slide ${state.slide + 1}: ${slides[state.slide].title}`}
+          />
+        </div>
+        {state.ended && <EndCard player={player} actions={actions} />}
+      </div>
+    </div>
+  );
+}
+
+/** A deck that speaks, as a page: the deck's own page runs in a frame, live, and the audio says
+ *  where it stands. Its props come from `narratedDeck`, its look from `styles/narrated-deck.css`,
+ *  which draws every control with brand's elements. */
+export function NarratedDeck(deck: NarratedDeckProps) {
+  const [player] = useState(() => new NarratedPlayer(deck));
+  const state = useSyncExternalStore(player.subscribe, player.getState, player.getState);
+  const root = useRef<HTMLDivElement>(null);
+  const { open, toggle: toggleList } = useLists(root);
+  const [actions] = useState<PlayerActions>(() => ({
+    toggle: () => void player.toggle(),
+    back: () => player.jump(-10),
+    forward: () => player.jump(10),
+    previous: () => player.step(-1),
+    next: () => player.step(1),
+    mute: player.toggleMute,
+    captions: player.toggleCaptions,
+    copy: () => void copyLink(player),
+    full: () => toggleFullscreen(root.current),
+  }));
+  useProblem(player, state.problem);
+  useKeptFocus(root, state.ended);
+
+  const part = { player, state };
+  return (
+    <div data-hw-scale="dense" data-hw-type="regular">
+      <div
+        ref={root}
+        className="hw-player"
+        data-sticky
+        role="region"
+        lang="en"
+        aria-label={deck.name}
+      >
+        <div className="hw-player-body">
+          <div className="hw-player-main">
+            <Stage {...part} actions={actions} />
+            <p className="hw-player-caption" lang={deck.lang} hidden={!state.captions}>
+              {!state.ended && state.caption}
+            </p>
+            <div className="hw-player-bar">
+              <PlayerRange player={player} />
+              <PlayerControls {...part} actions={actions} open={open} onList={toggleList} />
+            </div>
+          </div>
+          <PlayerContents {...part} open={open.includes("contents")} />
+          <PlayerTranscript {...part} open={open.includes("transcript")} />
+        </div>
+      </div>
+    </div>
+  );
+}

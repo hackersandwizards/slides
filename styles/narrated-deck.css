@@ -1,0 +1,50 @@
+/* The page of a narrated deck: brand's tokens, faces and the elements its player is built from.
+   The slides load slides.css on the deck's own page, inside the frame. */
+@layer properties, theme, base, components, utilities;
+@import "@hackersandwizards/brand/tokens.root.css";
+@import "@hackersandwizards/brand/stage.css";
+@import "@hackersandwizards/brand/static-fonts.css";
+@import "@hackersandwizards/brand/elements/scales.css";
+@import "@hackersandwizards/brand/elements/button.css";
+@import "@hackersandwizards/brand/elements/carousel.css";
+@import "@hackersandwizards/brand/elements/empty.css";
+@import "@hackersandwizards/brand/elements/field.css";
+@import "@hackersandwizards/brand/elements/focus.css";
+@import "@hackersandwizards/brand/elements/icon-button.css";
+@import "@hackersandwizards/brand/elements/label.css";
+@import "@hackersandwizards/brand/elements/menu.css";
+@import "@hackersandwizards/brand/elements/nav.css";
+@import "@hackersandwizards/brand/elements/player.css";
+@import "@hackersandwizards/brand/elements/range.css";
+@import "@hackersandwizards/brand/elements/search.css";
+@import "@hackersandwizards/brand/elements/sr-only.css";
+@import "@hackersandwizards/brand/elements/toast.css";
+@import "@hackersandwizards/brand/elements/tooltip.css";
+
+@layer base {
+  /* The player fills the window. Under a header a consumer gives the player's row the rest of it
+     and sets 0px. */
+  :root {
+    --hw-player-height: 100dvh;
+  }
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+  }
+}
+
+@layer components {
+  /* The deck's page at the size a slide is laid out for, scaled into the player's slide. */
+  .narrated-slide {
+    container-type: inline-size;
+    position: relative;
+  }
+  .narrated-slide > iframe {
+    position: absolute;
+    width: var(--slide-page-width);
+    height: var(--slide-page-height);
+    border: 0;
+    transform: scale(tan(atan2(100cqw, var(--slide-page-width))));
+    transform-origin: 0 0;
+  }
+}

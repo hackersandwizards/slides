@@ -107,6 +107,8 @@ itself: put it in the catalog's `css` beside `slides.css`.
 | `@hackersandwizards/slides/lib/<module>`                 | a module `exports` in `package.json` names                                                                                    |
 | `@hackersandwizards/slides/components/slides/PrintSlide` | `PrintDeck`, a deck's print route, and `PrintSlide`, one printed page                                                         |
 | `@hackersandwizards/slides/components/deck/DeckView`     | `DeckView`, a deck page's one island: `presentation`, `index`, `basePath`, and `documentTitle` to keep the title on the slide |
+| `@hackersandwizards/slides/components/deck/NarratedDeck` | `NarratedDeck`, the page of a narrated deck, with the props `narratedDeck` in `lib/narrated-deck` makes                       |
+| `@hackersandwizards/slides/styles/narrated-deck.css`     | that page's stylesheet, in place of `slides.css`                                                                              |
 | `@hackersandwizards/slides/components/deck/DeckTile`     | `DeckTile`, one deck on a deck list, brand's linked card; React, which an Astro page renders without `client:`                |
 | `@hackersandwizards/slides/scripts/render-pdf`           | `renderPdf` for an export script                                                                                              |
 | `@hackersandwizards/slides/specimen/slide-catalog`       | the fictional specimen deck, and `specimenImages`, its images' URLs by file name                                              |
@@ -123,6 +125,47 @@ It gives every control on the page the brand's focus ring.
 Under the dev server `DeckView` offers edit mode, which writes a text clicked on into the deck file
 through the consumer's mount of `lib/deck-edit-server`: E starts it, in a tab opened once with
 `?edit` on a deck page's address.
+
+## A narrated deck's page
+
+`NarratedDeck` plays a [narrated deck](deck-structure.md#a-narrated-deck) for a reader without a
+speaker: the deck's own page live in a frame, under the audio's clock, with contents, transcript,
+captions and brand's player around it. After `slides-narrate - public/hello`, the page is
+`src/pages/hello/index.astro`:
+
+```astro
+---
+import "@hackersandwizards/slides/styles/narrated-deck.css";
+import { NarratedDeck } from "@hackersandwizards/slides/components/deck/NarratedDeck";
+import { narratedDeck } from "@hackersandwizards/slides/lib/narrated-deck";
+import { hello } from "../../decks/hello";
+import narration from "../../../public/hello/narration.json";
+
+const deck = narratedDeck(hello, narration, { basePath: "/hello", audio: "/hello/narration.m4a" });
+---
+
+<html lang={deck.lang} class="hw-focus-ring" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>{deck.name}</title>
+  </head>
+  <body>
+    <NarratedDeck {...deck} client:load />
+  </body>
+</html>
+```
+
+- `narratedDeck` runs in the frontmatter, so the deck itself never reaches the browser twice. It
+  warns in the dev server's or the build's output when a slide has changed since it was spoken; a
+  reader sees nothing of it. Its `end: { title, text }` words the card after the last slide.
+- The frame loads the deck's page under `basePath`, so that page has to be served from the same
+  origin. It moves there without loading another document.
+- `data-theme="dark"` on the page turns the player to night; the slides keep their own.
+- The player fills the window. Under a header, give its row the rest of the height and set
+  `--hw-player-height: 0px`.
+- The audio needs a host that answers byte ranges, or seeking does not work. `?t=47` opens the page
+  at that second.
 
 ## A slide fully revealed
 

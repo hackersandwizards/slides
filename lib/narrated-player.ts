@@ -1,0 +1,222 @@
+import { parseStoredJson, readStored, writeStored } from "./browser-storage";
+import type { NarratedDeckProps } from "./narrated-deck";
+import { captionParts, narrationAt } from "./narration";
+
+/** What the page draws. It changes with a sentence, a slide or a press, never with the clock:
+ *  what follows the clock itself listens to `onTime`. */
+export interface PlayerState {
+  playing: boolean;
+  ended: boolean;
+  /** The slide on show and the line being spoken, counted in the narration. */
+  slide: number;
+  line: number;
+  caption: string;
+  /** The deck's indices of the slides heard to their end. */
+  seen: readonly number[];
+  rate: number;
+  muted: boolean;
+  captions: boolean;
+  /** Why nothing sounds: the audio did not load, or the browser refused to start it. */
+  problem?: "load" | "refused";
+}
+
+export const RATES = [0.75, 1, 1.25, 1.5, 2];
+/** A slide counts as seen from this many seconds before its end, the pause after its last word. */
+const SEEN = 1.5;
+
+interface Saved {
+  t: number;
+  seen: number[];
+  captions: boolean;
+  rate: number;
+}
+
+/** What an earlier visit left; anything else under the key counts as nothing. */
+function readSaved(key: string): Partial<Saved> {
+  const saved = parseStoredJson(readStored("local", key)) as Partial<Saved> | null;
+  return {
+    t: Number(saved?.t) || 0,
+    seen: Array.isArray(saved?.seen) ? saved.seen : [],
+    captions: saved?.captions !== false,
+    rate: RATES.find((rate) => rate === saved?.rate) ?? 1,
+  };
+}
+
+/** The clock of a narrated deck. The audio is the only one while it sounds; the player keeps the
+ *  time beside it, so a deck whose audio is missing can still be read and moved through. */
+export class NarratedPlayer {
+  readonly deck: NarratedDeckProps;
+  /** Every sentence in order, each with the captions that show it. */
+  readonly lines;
+  time = 0;
+  private state: PlayerState;
+  private audio: HTMLAudioElement | undefined;
+  private frame = 0;
+  private readonly listeners = new Set<() => void>();
+  private readonly clocks = new Set<() => void>();
+
+  constructor(deck: NarratedDeckProps) {
+    this.deck = deck;
+    this.lines = deck.slides.flatMap((slide) =>
+      slide.cues.map((cue) => ({ slide, cue, parts: captionParts(cue) })),
+    );
+    this.state = {
+      playing: false,
+      ended: false,
+      slide: 0,
+      line: 0,
+      caption: this.lines[0].parts[0].text,
+      seen: [],
+      rate: 1,
+      muted: false,
+      captions: true,
+    };
+  }
+
+  getState = () => this.state;
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => void this.listeners.delete(listener);
+  };
+  /** Calls back on every frame of playback and after every jump. */
+  onTime = (listener: () => void) => {
+    this.clocks.add(listener);
+    return () => void this.clocks.delete(listener);
+  };
+
+  private get key() {
+    return `hw-narrated:${this.deck.basePath}`;
+  }
+
+  /** Takes the audio, at the second the address names, else where the reader left off. */
+  connect(audio: HTMLAudioElement): () => void {
+    const { t, ...choices } = readSaved(this.key);
+    const linked = new URLSearchParams(location.search).get("t");
+    const start = linked !== null && Number(linked) >= 0 ? Number(linked) : t;
+    const heard = {
+      play: () => {
+        this.set({ playing: true });
+        this.run();
+      },
+      pause: () => this.set({ playing: false }),
+      ended: () => this.show(this.deck.duration),
+      error: () => this.set({ playing: false, problem: "load" }),
+    };
+    for (const [type, listener] of Object.entries(heard)) audio.addEventListener(type, listener);
+    audio.preload = "metadata";
+    audio.src = this.deck.audio;
+    this.audio = audio;
+    this.set(choices);
+    this.setRate(this.state.rate);
+    this.seek(start !== undefined && start < this.deck.duration - 1 ? start : 0);
+    addEventListener("pagehide", this.leave);
+    return () => {
+      removeEventListener("pagehide", this.leave);
+      cancelAnimationFrame(this.frame);
+      for (const [type, listener] of Object.entries(heard))
+        audio.removeEventListener(type, listener);
+      audio.pause();
+      audio.removeAttribute("src");
+      this.audio = undefined;
+    };
+  }
+
+  private set(change: Partial<PlayerState>) {
+    const before = this.state;
+    if (Object.entries(change).every(([key, value]) => before[key as keyof PlayerState] === value))
+      return;
+    this.state = { ...before, ...change };
+    this.save();
+    this.listeners.forEach((listener) => listener());
+  }
+
+  private save() {
+    const { seen, captions, rate } = this.state;
+    writeStored("local", this.key, JSON.stringify({ t: this.time, seen, captions, rate }));
+  }
+
+  /** The browser draws no frame of a page in the background, while its audio plays on. */
+  private leave = () => {
+    if (this.audio && this.state.playing) this.show(this.audio.currentTime);
+    this.save();
+  };
+
+  private run = () => {
+    if (!this.audio || !this.state.playing) return;
+    this.show(this.audio.currentTime);
+    this.frame = requestAnimationFrame(this.run);
+  };
+
+  /** Brings the page to `time`. */
+  private show(time: number) {
+    const { slides, duration } = this.deck;
+    this.time = Math.max(0, Math.min(time, duration));
+    const { slide, cue } = narrationAt(this.deck, this.time);
+    const line = this.lines.findIndex((l) => l.cue === cue);
+    const { parts } = this.lines[line];
+    const { seen, playing } = this.state;
+    const heard = playing && this.time > slide.end - SEEN && !seen.includes(slide.slide);
+    this.set({
+      ended: this.time === duration,
+      slide: slides.indexOf(slide),
+      line,
+      caption: (parts.findLast((part) => part.at <= this.time) ?? parts[0]).text,
+      seen: heard ? [...seen, slide.slide] : seen,
+    });
+    this.clocks.forEach((clock) => clock());
+  }
+
+  seek = (time: number) => {
+    this.show(time);
+    if (this.audio) this.audio.currentTime = this.time;
+  };
+  jump = (seconds: number) => this.seek(this.time + seconds);
+
+  /** To the start of the slide before or after; past the last one lies the end. */
+  step = (by: -1 | 1) => {
+    const { slide, ended } = this.state;
+    const { slides, duration } = this.deck;
+    const to = ended && by < 0 ? slide : slide + by;
+    this.seek(to < 0 ? 0 : (slides.at(to)?.start ?? duration));
+  };
+
+  toggle = async () => {
+    const { audio } = this;
+    if (!audio) return;
+    if (this.state.playing) return audio.pause();
+    this.set({ problem: undefined });
+    if (this.state.ended) this.seek(0);
+    if (audio.error) {
+      audio.load();
+      audio.currentTime = this.time;
+    }
+    try {
+      await audio.play();
+    } catch (error) {
+      const { name } = error as DOMException;
+      // A pause before the first sound ends the attempt; a file that failed has told so itself.
+      if (name === "NotAllowedError") this.set({ problem: "refused" });
+      else if (name !== "AbortError" && name !== "NotSupportedError") throw error;
+    }
+  };
+
+  setRate = (rate: number) => {
+    // Loading the audio again falls back to the default one.
+    if (this.audio) this.audio.defaultPlaybackRate = this.audio.playbackRate = rate;
+    this.set({ rate });
+  };
+  toggleMute = () => {
+    const muted = !this.state.muted;
+    if (this.audio) this.audio.muted = muted;
+    this.set({ muted });
+  };
+  toggleCaptions = () => this.set({ captions: !this.state.captions });
+
+  /** The page's address at this second; after the end, the page's own. */
+  link(): string {
+    const url = new URL(location.href);
+    url.searchParams.delete("t");
+    if (!this.state.ended) url.searchParams.set("t", `${Math.floor(this.time)}`);
+    return url.href;
+  }
+}

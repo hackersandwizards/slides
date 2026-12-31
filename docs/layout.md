@@ -13,7 +13,10 @@ What each folder and module of the engine holds. The import layers and the publi
   beside it, which `slides.css` imports where the rule stands in the cascade, never the component
   itself: trainer-hub's hub pages render components without `slides.css`.
 - `components/deck/`: what a deck site draws round the slides, `DeckView` (a deck page's one
-  island) and `DeckTile` (one deck on a deck list); the list itself stays each site's.
+  island), `NarratedDeck` (the page of a deck that speaks) and `DeckTile` (one deck on a deck list);
+  the list itself stays each site's.
+- `components/narrated/`: the parts of `NarratedDeck`: the seek bar, the controls and the two lists,
+  each built from brand's elements alone.
 - `components/ui/`: effects and `image.tsx`, the engine's image.
 - `lib/`: hooks, navigation, presenter sync, the edit mode, themes and section styles.
   `lib/brand-logos.ts` is the h&w marks as `?url` imports of brand's exports, which `Image` draws
@@ -29,7 +32,10 @@ What each folder and module of the engine holds. The import layers and the publi
   imports.
   `lib/narration.ts` is what a narrated deck computes from its `say` and its `Narration` file: the
   script the commands speak and draw, chapters, the slide and caption at a time, WebVTT, the times of
-  the reveal steps and the slides whose narration is stale.
+  the reveal steps, the parts a long caption is split into and the slides whose narration is stale.
+  `lib/narrated-deck.ts` joins the two into `NarratedDeck`'s props where the page renders,
+  `lib/narrated-player.ts` is that page's clock and state, `lib/narrated-frame.ts` moves the deck in
+  its frame along, and `lib/narrated-text.ts` writes its times and reads its keys.
 - `types/slide.ts`: the slide types and content blocks a deck may use. `types/url-imports.d.ts`
   declares the `?url` imports for a consumer's own typecheck.
 - `styles/tokens.css`: the slide's roles, each a `var()` over brand: it imports the brand tokens,
@@ -52,6 +58,8 @@ What each folder and module of the engine holds. The import layers and the publi
   `styles/sources.css` names the same sources for a consumer stylesheet that renders the
   components without importing `slides.css`. `scaffolding.styles` in `package.json` lists both, so a
   consumer's `check-coupling` lets them through.
+- `styles/narrated-deck.css`: the page round a narrated deck, which loads no `slides.css`: brand's
+  tokens, faces and the elements its player draws, and the scale of the deck's frame.
 - `scripts/render-pdf.ts`: prints a deck's print route to a PDF; each consumer's `export-pdf.ts`
   resolves deck, URL and file name and calls it.
 - `scripts/pins.ts`, `density.ts`, `usage.ts`, `render-pptx.ts` and `render-pptx-preview.sh`: the commands in `bin`,

@@ -8,7 +8,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 const held = new Map<symbol, { ahead: number; behind: number }>();
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
-const subscribe = (listener: () => void) => {
+const onReveal = (listener: () => void) => {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 };
@@ -34,7 +34,7 @@ export const hasPendingReveal = () => count("ahead") > 0;
 /** The same, as a hook that re-renders when it changes; `"behind"` asks for a step to take back. */
 export function usePendingReveal(direction: "ahead" | "behind" = "ahead"): boolean {
   return useSyncExternalStore(
-    subscribe,
+    onReveal,
     () => count(direction) > 0,
     () => false,
   );
@@ -49,6 +49,6 @@ export function useDeckMark(slide: number, slides: number) {
       document.documentElement.dataset.at = `${slide} ${slides} ${count("behind")} ${count("ahead")}`;
     };
     mark();
-    return subscribe(mark);
+    return onReveal(mark);
   }, [slide, slides]);
 }

@@ -13,6 +13,7 @@ import ChevronLeft from "lucide-react/icons/chevron-left";
 import ChevronRight from "lucide-react/icons/chevron-right";
 import { MotionGlobalConfig } from "motion/react";
 import { useMounted } from "../../lib/use-mounted";
+import { toggleFullscreen } from "../../lib/fullscreen";
 import { goToSlide } from "../../lib/navigate";
 import { usePendingReveal } from "../../lib/use-progressive-reveal";
 import { arrowEvent, deckSync, ROLE_NAMES, type ArrowKey } from "../../lib/presenter-sync";
@@ -54,11 +55,6 @@ const press = (step: () => void) => (event: ReactMouseEvent<HTMLButtonElement>) 
 const POINTER_IDLE_MS = 3000;
 let pointerMovedAt = -Infinity;
 const pointerActive = () => performance.now() - pointerMovedAt < POINTER_IDLE_MS;
-
-function toggleFullscreen() {
-  if (document.fullscreenElement) void document.exitFullscreen();
-  else void document.documentElement.requestFullscreen?.();
-}
 
 function openSpeakerView(basePath: string) {
   const { slide, back } = deckSync.getState();
@@ -205,6 +201,7 @@ function useSlideKeyShortcuts(
     const openSpeaker = () => {
       if (deckSync.role() === "audience") openSpeakerView(basePath);
     };
+    const fullscreen = () => toggleFullscreen(document.documentElement);
     const arrowRight = (event: KeyboardEvent) => dispatchArrow(event, "ArrowRight");
     const arrowLeft = (event: KeyboardEvent) => dispatchArrow(event, "ArrowLeft");
     const actions = new Map<string, (event: KeyboardEvent) => void>([
@@ -214,8 +211,8 @@ function useSlideKeyShortcuts(
       ["PageUp", arrowLeft],
       [" ", (event) => dispatchArrow(event, event.shiftKey ? "ArrowLeft" : "ArrowRight")],
       ["?", openHelp],
-      ["f", toggleFullscreen],
-      ["F", toggleFullscreen],
+      ["f", fullscreen],
+      ["F", fullscreen],
       ["s", openSpeaker],
       ["S", openSpeaker],
     ]);

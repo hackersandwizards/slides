@@ -83,8 +83,7 @@ export function SlideHints({ slideIndex }: Props) {
   // The hints are for whoever holds the keyboard: with a speaker window open the audience window
   // is on the projector and shows the slide alone, and so do the frames that mirror it and a
   // `?revealed` page.
-  if (!mounted || !visible || speakerOpen || deckSync.role() === "preview" || revealedUrl())
-    return null;
+  if (!mounted || !visible || speakerOpen || deckSync.follows() || revealedUrl()) return null;
 
   const hints = activeSlideHints(slideIndex, intro, pending);
   if (hints.length === 0) return null;

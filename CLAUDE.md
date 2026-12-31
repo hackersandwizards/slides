@@ -31,7 +31,7 @@ Scripts cannot import from the catalog. The one exception is `scripts/usage.ts`,
 catalog specifier in that file by checking the suffix length and characters.
 
 `exports` in `package.json` is the whole public surface: every component, the `lib/` modules a
-consumer imports (the other modules stay internal), `types/slide`, the three stylesheets (`slides.css`, `sources.css`, and `tokens.css`, for a consumer's design-system page, which none imports yet), `scripts/render-pdf`, the specimen deck and its
+consumer imports (the other modules stay internal), `types/slide`, the four stylesheets (`slides.css`, `narrated-deck.css` for the page of a narrated deck, `sources.css`, and `tokens.css`, for a consumer's design-system page, which none imports yet), `scripts/render-pdf`, the specimen deck and its
 images, the catalog's `SlideFrame.astro`, and the commands listed in `bin`. Moving or renaming one of them, or adding one, is
 a release. Consumers import by those names, `@hackersandwizards/slides/types/slide`, and ship the source: Astro lists
 the package in `vite.ssr.noExternal`, each vitest config in

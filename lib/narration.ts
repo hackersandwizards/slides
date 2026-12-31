@@ -14,13 +14,16 @@ export interface NarrationChapter {
   end: number;
 }
 
+/** The pattern that matches `text` itself. */
+export const wholeText = (text: string) => text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+
 /** Gives a sentence each word of `pronunciations` as the voice should read it, whole words only,
  *  so `MCP` leaves `MCPs` to an entry of its own. */
 function pronouncer(pronunciations: Record<string, string>): (text: string) => string {
   const words = Object.keys(pronunciations)
     .filter(Boolean)
     .sort((a, b) => b.length - a.length)
-    .map((word) => word.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"));
+    .map(wholeText);
   if (!words.length) return (text) => text;
   const whole = new RegExp(`(^|[^\\p{L}\\p{N}])(${words.join("|")})(?![\\p{L}\\p{N}])`, "gu");
   return (text) =>
@@ -62,7 +65,9 @@ export function staleSlides(deck: Presentation, narration: Narration): number[] 
 }
 
 /** The chapters in order, each up to the next. */
-export function narrationChapters(narration: Narration): NarrationChapter[] {
+export function narrationChapters(
+  narration: Pick<Narration, "slides" | "duration">,
+): NarrationChapter[] {
   const opening = narration.slides.flatMap(({ chapter, slide, start }) =>
     chapter ? [{ title: chapter, slide, start }] : [],
   );
@@ -80,6 +85,27 @@ export function narrationAt<S extends NarratedSlide>(
 ): { slide: S; cue: NarrationCue } {
   const slide = narration.slides.findLast((s) => s.start <= time) ?? narration.slides[0];
   return { slide, cue: slide.cues.findLast((c) => c.at <= time) ?? slide.cues[0] };
+}
+
+/** What two lines of brand's player caption hold on a phone, in characters. */
+const CAPTION = 60;
+
+/** A sentence as the captions that show it, each short enough for two lines and on show for its
+ *  share of the sentence. A break falls after punctuation where one stands near an even split. */
+export function captionParts({ text, at, dur }: NarrationCue): Pick<NarrationCue, "at" | "text">[] {
+  const parts: Pick<NarrationCue, "at" | "text">[] = [];
+  let from = 0;
+  while (from < text.length) {
+    const rest = text.slice(from);
+    const even = rest.length / Math.ceil(rest.length / CAPTION);
+    const cost = (end: number) => Math.abs(end - even) - (/[,;:.!?–]/.test(rest[end - 1]) ? 20 : 0);
+    const ends = [...rest.matchAll(/\s/g)].map(({ index }) => index);
+    const fitting = ends.filter((end) => end <= CAPTION).sort((a, b) => cost(a) - cost(b));
+    const end = rest.length <= CAPTION ? rest.length : (fitting[0] ?? ends[0] ?? rest.length);
+    parts.push({ at: at + (dur * from) / text.length, text: rest.slice(0, end) });
+    from += end + 1;
+  }
+  return parts;
 }
 
 /** Where a deck page stands. */

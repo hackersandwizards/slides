@@ -66,4 +66,4 @@ words only: `{ MCP: "M C P", "CLAUDE.md": "Claude M D" }`.
 [slides-narrate](commands.md#slides-narrate) speaks the sentences and writes the `Narration` file
 (`types/slide`); `staleSlides(deck, narration)` in `lib/narration` names the slides whose `say`,
 `chapter` or pronunciations have changed since. [slides-video](commands.md#slides-video) films the
-deck from that file.
+deck from that file, and [its page](setup.md#a-narrated-decks-page) plays it live.

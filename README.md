@@ -25,7 +25,7 @@ Pin the newest tag, with brand beside it:
 "@hackersandwizards/brand": "git+https://github.com/hackersandwizards/brand.git#v<version>"
 ```
 
-The engine needs `@hackersandwizards/brand` v2.15.0 or later. Both repositories are public, so Bun
+The engine needs `@hackersandwizards/brand` v2.34.0 or later. Both repositories are public, so Bun
 fetches them without GitHub access. `git ls-remote --tags <repository URL>` lists the tags.
 
 For an Astro site, use Bun 1.3 or later, Astro with `@astrojs/react`, and Tailwind 4 with
