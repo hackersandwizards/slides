@@ -55,7 +55,8 @@ const words = ({ chapter, cues }: ScriptSlide) =>
 
 /** The indices of the deck's slides whose sentences, pronunciations or chapter differ from what
  *  the narration holds, a slide only one of the two has included: none while the file still fits
- *  the deck. Any at all means running `slides-narrate` again. */
+ *  the deck. Any at all means running `slides-narrate` again. A changed title or figure with the
+ *  same sentences is none: the narration holds only what is spoken. */
 export function staleSlides(deck: Presentation, narration: Narration): number[] {
   const wanted = new Map(narrationScript(deck).map((s) => [s.slide, words(s)]));
   const held = new Map(narration.slides.map((s) => [s.slide, words(s)]));

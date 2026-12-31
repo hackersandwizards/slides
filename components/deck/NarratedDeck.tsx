@@ -14,13 +14,17 @@ import { PlayerRange } from "../narrated/PlayerRange";
 // does not read.
 const behaviour = () => import("@hackersandwizards/brand/elements/behaviour.ts");
 
-/** How far up a toast has to stand to leave the caption and the controls free: nothing where the
- *  controls end above the window's lower edge, as on a phone. */
-function toastOffset(): number {
+/** Stands the toasts at the window's lower edge, above the caption and the controls where they
+ *  would cover them there. */
+function placeToasts() {
+  const toasts = document.querySelector<HTMLElement>(".hw-toasts");
   const bar = document.querySelector(".hw-player-bar")?.getBoundingClientRect();
-  if (!bar || Math.floor(bar.bottom) < innerHeight) return 0;
+  if (!toasts || !bar) return;
+  const lift = (by: number) => toasts.style.setProperty("--hw-toast-offset", `${by}px`);
+  lift(0);
+  if (toasts.getBoundingClientRect().top >= bar.bottom) return;
   const caption = document.querySelector(".hw-player-caption:not([hidden])");
-  return Math.max(0, innerHeight - (caption?.getBoundingClientRect() ?? bar).top);
+  lift(innerHeight - (caption?.getBoundingClientRect() ?? bar).top);
 }
 
 /** Shows a toast, inside the player while that fills the screen, where the page's own region is
@@ -28,9 +32,8 @@ function toastOffset(): number {
 async function say(...message: Parameters<Awaited<ReturnType<typeof behaviour>>["toast"]>) {
   const { toast } = await behaviour();
   const shown = toast(...message);
-  const region = shown.parentElement;
-  region?.style.setProperty("--hw-toast-offset", `${toastOffset()}px`);
-  if (region) document.fullscreenElement?.append(region);
+  if (shown.parentElement) document.fullscreenElement?.append(shown.parentElement);
+  placeToasts();
   return shown;
 }
 
@@ -47,6 +50,15 @@ function useProblem(player: NarratedPlayer, problem: PlayerState["problem"]) {
     const shown = say(PROBLEMS[problem], { tone: "error", action });
     return () => void shown.then((toast) => toast.remove());
   }, [player, problem]);
+}
+
+/** Keeps an open toast clear of the controls when the window or the caption changes. */
+function useClearToasts(captions: boolean) {
+  useEffect(() => {
+    placeToasts();
+    addEventListener("resize", placeToasts);
+    return () => removeEventListener("resize", placeToasts);
+  }, [captions]);
 }
 
 /** The width from which a list stands on each side of the slide (brand's `elements/player.css`). */
@@ -193,6 +205,7 @@ export function NarratedDeck(deck: NarratedDeckProps) {
     full: () => toggleFullscreen(root.current),
   }));
   useProblem(player, state.problem);
+  useClearToasts(state.captions);
   useKeptFocus(root, state.ended);
 
   const part = { player, state };

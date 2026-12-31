@@ -1,8 +1,9 @@
 import { type CSSProperties, type KeyboardEvent, type RefObject, useEffect, useRef } from "react";
 import type { NarratedPlayer } from "../../lib/narrated-player";
 import type { NarratedDeckProps } from "../../lib/narrated-deck";
-import { playTime, deckParts } from "../../lib/narrated-text";
+import { deckParts } from "../../lib/narrated-text";
 import { narrationAt } from "../../lib/narration";
+import { formatDuration } from "../../lib/slide-timing";
 
 /** Writes what follows the clock straight into the page: rendering it would run React on every
  *  frame of playback. */
@@ -26,11 +27,11 @@ const setText = (element: HTMLElement, text: string) => {
 
 export function PlayerTime({ player }: { player: NarratedPlayer }) {
   const now = useClock<HTMLSpanElement>(player, (element, time) =>
-    setText(element, playTime(time)),
+    setText(element, formatDuration(time * 1000)),
   );
   return (
     <span className="hw-player-time">
-      <span ref={now}>0:00</span> / {playTime(player.deck.duration)}
+      <span ref={now}>0:00</span> / {formatDuration(player.deck.duration * 1000)}
     </span>
   );
 }
@@ -57,7 +58,7 @@ function preview({ deck }: NarratedPlayer, tip: HTMLElement, clientX: number) {
   const share = Math.min(1, Math.max(0, (clientX - left - inset) / (width - 2 * inset)));
   const time = share * deck.duration;
   tip.style.setProperty("--hw-range-at", `${share * 100}`);
-  setText(tip, `${playTime(time)} · ${narrationAt(deck, time).slide.title}`);
+  setText(tip, `${formatDuration(time * 1000)} · ${narrationAt(deck, time).slide.title}`);
   tip.hidden = false;
 }
 
@@ -82,7 +83,7 @@ export function PlayerRange({ player }: { player: NarratedPlayer }) {
     if (!input) return;
     element.style.setProperty("--hw-range-fill", `${percent(time, deck.duration)}%`);
     input.value = `${time}`;
-    const place = `${playTime(time)}, ${narrationAt(deck, time).slide.title}`;
+    const place = `${formatDuration(time * 1000)}, ${narrationAt(deck, time).slide.title}`;
     if (input.ariaValueText !== place) input.ariaValueText = place;
   });
   const leave = () => {

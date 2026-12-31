@@ -38,9 +38,14 @@ async function clickInDeck(page: Page, selector: string) {
   await page.mouse.click(x, y);
 }
 
-/** The story in a fresh profile, so no test resumes where another left off. */
-async function open(query = "", prepare: (page: Page) => Promise<unknown> = async () => undefined) {
-  const context = await browser.createBrowserContext();
+/** The story in a fresh profile, so no test resumes where another left off, or in a tab beside
+ *  another. */
+async function open(
+  query = "",
+  prepare: (page: Page) => Promise<unknown> = async () => undefined,
+  beside?: Page,
+) {
+  const context = beside?.browserContext() ?? (await browser.createBrowserContext());
   const page = await newPage(context);
   await page.setViewport({ width: 1440, height: 900 });
   await prepare(page);
@@ -56,6 +61,8 @@ const stands = (page: Page, mark: string) =>
     {},
     mark,
   );
+const frameAt = (page: Page) =>
+  page.$eval("iframe", (frame) => frame.contentDocument?.documentElement.dataset.at);
 const seconds = (page: Page) =>
   page.$eval(".hw-player-time", (time) => Number(time.textContent?.match(/:(\d+)/)?.[1]));
 /** Waits until the recording on the slide runs or rests, at its `rate`, within `from` and `to`. */
@@ -63,7 +70,7 @@ const recordingStands = (page: Page, want: Recording) =>
   page.waitForFunction(
     ({ paused, rate, from, to }) => {
       const video = document.querySelector("iframe")?.contentDocument?.querySelector("video");
-      if (!video) return false;
+      if (!video || video.seeking) return false;
       const { currentTime: at } = video;
       return video.paused === paused && video.playbackRate === rate && at >= from && at <= to;
     },
@@ -93,6 +100,51 @@ it(
     await page.click(PLAY);
     await page.keyboard.press("ArrowRight");
     await stands(page, "47 140 0 0");
+    await page.done();
+  },
+  limit(30_000),
+);
+
+it(
+  "leaves a talk on the same deck and another narrated tab alone, and is left alone",
+  async () => {
+    const page = await open("?t=14");
+    await stands(page, "39 140 0 4");
+    const other = await open("?t=1", undefined, page);
+    await stands(other, "0 140 0 0");
+    const talk = await newPage(page.browserContext());
+    await talk.goto(`${served.origin}/slides/catalog/narrated/0/?presenter`);
+    const at = (tab: Page) => tab.$eval("html", (root) => root.dataset.at);
+    await talk.waitForSelector("html[data-at]");
+    const before = await at(talk);
+    await page.bringToFront();
+    await page.keyboard.press("l");
+    await stands(page, "39 140 2 2");
+    // What a tab would pass on or take over travels at once; half a second is ample.
+    await new Promise((done) => setTimeout(done, 500));
+    expect([await at(talk), await frameAt(other), await frameAt(page)]).toEqual([
+      before,
+      "0 140 0 0",
+      "39 140 2 2",
+    ]);
+    await page.done();
+  },
+  limit(30_000),
+);
+
+it(
+  "brings a recording at rest to the last of several quick jumps",
+  async () => {
+    const page = await open("?t=8");
+    await recordingStands(page, { paused: true, rate: 1, from: 2.37, to: 2.98 });
+    await page.focus("[type=range]");
+    // In one task, so the second jump comes while the recording still seeks for the first.
+    await page.$eval("[type=range]", (range) => {
+      for (const key of ["ArrowRight", "ArrowLeft"])
+        range.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    });
+    await recordingStands(page, { paused: true, rate: 1, from: 2.37, to: 2.98 });
+    expect(await seconds(page)).toBe(8);
     await page.done();
   },
   limit(30_000),
@@ -144,10 +196,38 @@ it(
       "plan",
       "plan",
     ]);
+    const times = () =>
+      page.$$eval("[aria-label=Transcript] li .hw-nav-count", (all) =>
+        all.map((time) => time.textContent),
+      );
+    expect(await times()).toEqual(["0:19", "0:33", "0:37"]);
+    await page.$eval("input[type=search]", (field) => field.select());
+    await page.keyboard.press("Backspace");
+    expect(await times()).toEqual([]);
     await page.done();
   },
   limit(30_000),
 );
+
+/** Waits until the toast stands in the window and covers neither the controls nor the caption. */
+const toastIsClear = (page: Page) =>
+  page.waitForFunction(
+    () => {
+      const box = (selector: string) =>
+        window
+          .requireProbeValue(document.querySelector(selector), selector)
+          .getBoundingClientRect();
+      const toast = box(".hw-toast");
+      return (
+        toast.top >= 0 &&
+        toast.bottom <= innerHeight &&
+        [".hw-player-bar", ".hw-player-caption"]
+          .map(box)
+          .every(({ top, bottom }) => toast.bottom <= top || toast.top >= bottom)
+      );
+    },
+    { timeout: 3000 },
+  );
 
 const failing = [
   {
@@ -172,15 +252,21 @@ it.each(failing)(
   async ({ fault, prepare }) => {
     const page = await open("", prepare);
     await stands(page, "0 140 0 0");
+    await page.setViewport({ width: 390, height: 844 });
     await page.click(PLAY);
     await page.waitForSelector(".hw-toast[data-tone=error]");
-    const [toast, caption] = await page.$$eval(".hw-toast, .hw-player-caption", (found) =>
-      found
-        .toSorted((a, b) => b.className.localeCompare(a.className))
-        .map((e) => ({ text: e.textContent, box: e.getBoundingClientRect().toJSON() as DOMRect })),
-    );
-    expect(toast.text).toContain(fault);
-    expect(toast.box.bottom).toBeLessThanOrEqual(caption.box.top);
+    expect(await page.$eval(".hw-toast", (toast) => toast.textContent)).toContain(fault);
+    await toastIsClear(page);
+    await page.keyboard.press("c");
+    await page.waitForSelector(".hw-player-caption[hidden]");
+    await page.setViewport({ width: 1440, height: 900 });
+    await toastIsClear(page);
+    await page.keyboard.press("f");
+    await page.waitForFunction(() => document.fullscreenElement);
+    await toastIsClear(page);
+    await page.keyboard.press("c");
+    await page.waitForSelector(".hw-player-caption:not([hidden])");
+    await toastIsClear(page);
     await page.keyboard.press("ArrowRight");
     await stands(page, "25 140 0 0");
     await page.done();

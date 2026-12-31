@@ -32,7 +32,7 @@ interface Saved {
 }
 
 /** What an earlier visit left; anything else under the key counts as nothing. */
-function readSaved(key: string): Partial<Saved> {
+function readSaved(key: string): Saved {
   const saved = parseStoredJson(readStored("local", key)) as Partial<Saved> | null;
   return {
     t: Number(saved?.t) || 0,
@@ -91,16 +91,19 @@ export class NarratedPlayer {
   /** Takes the audio, at the second the address names, else where the reader left off. */
   connect(audio: HTMLAudioElement): () => void {
     const { t, ...choices } = readSaved(this.key);
-    const linked = new URLSearchParams(location.search).get("t");
-    const start = linked !== null && Number(linked) >= 0 ? Number(linked) : t;
+    const { duration } = this.deck;
+    const linked = Number(new URLSearchParams(location.search).get("t") ?? NaN);
+    // A reader who had reached the end starts anew; an address means the second it names.
+    const resumed = t < duration - 1 ? t : 0;
     const heard = {
-      play: () => {
-        this.set({ playing: true });
-        this.run();
+      play: this.run,
+      pause: this.run,
+      ended: () => this.show(duration),
+      error: () => {
+        // A failed audio does not stop by itself.
+        audio.pause();
+        this.set({ problem: "load" });
       },
-      pause: () => this.set({ playing: false }),
-      ended: () => this.show(this.deck.duration),
-      error: () => this.set({ playing: false, problem: "load" }),
     };
     for (const [type, listener] of Object.entries(heard)) audio.addEventListener(type, listener);
     audio.preload = "metadata";
@@ -108,7 +111,7 @@ export class NarratedPlayer {
     this.audio = audio;
     this.set(choices);
     this.setRate(this.state.rate);
-    this.seek(start !== undefined && start < this.deck.duration - 1 ? start : 0);
+    this.seek(linked >= 0 && linked < duration ? linked : resumed);
     addEventListener("pagehide", this.leave);
     return () => {
       removeEventListener("pagehide", this.leave);
@@ -137,14 +140,18 @@ export class NarratedPlayer {
 
   /** The browser draws no frame of a page in the background, while its audio plays on. */
   private leave = () => {
-    if (this.audio && this.state.playing) this.show(this.audio.currentTime);
+    if (this.state.playing) this.run();
     this.save();
   };
 
+  /** Takes the time from the audio, on every frame while it plays and once more when it stops. */
   private run = () => {
-    if (!this.audio || !this.state.playing) return;
-    this.show(this.audio.currentTime);
-    this.frame = requestAnimationFrame(this.run);
+    cancelAnimationFrame(this.frame);
+    if (!this.audio) return;
+    const { currentTime, paused } = this.audio;
+    this.show(currentTime);
+    this.set({ playing: !paused });
+    if (!paused) this.frame = requestAnimationFrame(this.run);
   };
 
   /** Brings the page to `time`. */
@@ -212,11 +219,12 @@ export class NarratedPlayer {
   };
   toggleCaptions = () => this.set({ captions: !this.state.captions });
 
-  /** The page's address at this second; after the end, the page's own. */
+  /** The page's address at this moment, to the millisecond, since a slide starts within a second;
+   *  after the end, the page's own. */
   link(): string {
     const url = new URL(location.href);
     url.searchParams.delete("t");
-    if (!this.state.ended) url.searchParams.set("t", `${Math.floor(this.time)}`);
+    if (!this.state.ended) url.searchParams.set("t", `${Number(this.time.toFixed(3))}`);
     return url.href;
   }
 }

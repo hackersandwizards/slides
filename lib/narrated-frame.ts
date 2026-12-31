@@ -2,9 +2,9 @@ import type { NarratedPlayer, PlayerState } from "./narrated-player";
 import { readDeckMark, revealTimes } from "./narration";
 import type { ArrowKey, ROLE_NAMES } from "./presenter-sync";
 
-/** The frame's name: a deck page of this name shows the slide alone and never moves by itself, as in
- *  the speaker window. The type alone is imported, since the sync belongs to the deck's own page. */
-export const FRAME_NAME = "hw-slides-follow" satisfies (typeof ROLE_NAMES)["follow"];
+/** The frame's name, which gives the deck page its role. The type alone is imported, since the sync
+ *  belongs to the deck's own page. */
+export const FRAME_NAME = "hw-slides-narrated" satisfies (typeof ROLE_NAMES)["narrated"];
 
 /** How far a recording may run from the narration before it is set right, in seconds. */
 const DRIFT = 0.3;
@@ -17,7 +17,9 @@ function followVideo(video: HTMLVideoElement, at: number, { playing, rate }: Pla
   video.muted = true;
   video.playbackRate = rate;
   const to = Math.min(at, video.duration);
-  if (!video.seeking && Math.abs(video.currentTime - to) > DRIFT) video.currentTime = to;
+  // While it plays, a new seek on every frame would never let one arrive; at rest the last counts.
+  const free = !playing || !video.seeking;
+  if (free && Math.abs(video.currentTime - to) > DRIFT) video.currentTime = to;
   if (!playing || to === video.duration) {
     if (!video.paused) video.pause();
   } else if (video.paused)

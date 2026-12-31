@@ -121,6 +121,25 @@ describe("createDeckSync", () => {
     expect(clockReads).toBe(2);
   });
 
+  it("keeps a narrated deck's frame apart from every window, another one's included", async () => {
+    const talk = createTalk(defaultDeck);
+    const windows = (["audience", "presenter", "narrated", "narrated"] as const).map((role) =>
+      talk.open(role),
+    );
+    const [audience, , narrated] = windows;
+    const shown = () => windows.map(({ view }) => view.slide);
+    await settle();
+    narrated.press("ArrowRight");
+    narrated.press("ArrowRight");
+    await settle();
+    expect(shown()).toEqual([0, 0, 1, 0]);
+    audience.press("ArrowRight");
+    audience.press("ArrowRight");
+    await settle();
+    expect(shown()).toEqual([1, 1, 1, 0]);
+    expect(windows.map(({ view }) => view.revealed)).toEqual([1, 1, 1, 0]);
+  });
+
   it("moves the speaker window with the audience window, steps included", async () => {
     const talk = createTalk(defaultDeck);
     const audience = talk.open("audience");

@@ -32,7 +32,7 @@ What each folder and module of the engine holds. The import layers and the publi
   imports.
   `lib/narration.ts` is what a narrated deck computes from its `say` and its `Narration` file: the
   script the commands speak and draw, chapters, the slide and caption at a time, WebVTT, the times of
-  the reveal steps, the parts a long caption is split into and the slides whose narration is stale.
+  the reveal steps, the parts a long caption is split into and the slides whose spoken text the narration no longer holds.
   `lib/narrated-deck.ts` joins the two into `NarratedDeck`'s props where the page renders,
   `lib/narrated-player.ts` is that page's clock and state, `lib/narrated-frame.ts` moves the deck in
   its frame along, and `lib/narrated-text.ts` writes its times and reads its keys.

@@ -39,7 +39,7 @@ function pictures(value: unknown): string[] {
 
 /** Joins a deck and its narration into the props of `NarratedDeck`. It runs where the page renders,
  *  so the whole deck stays out of the browser, and warns there, in the dev server's or the build's
- *  output, when the deck has changed since it was spoken. */
+ *  output, when the deck now says something else than was spoken (`staleSlides`). */
 export function narratedDeck(
   deck: Presentation,
   narration: Narration,
@@ -48,7 +48,7 @@ export function narratedDeck(
   const stale = staleSlides(deck, narration);
   if (stale.length)
     console.warn(
-      `deck "${deck.name}": slides ${stale.map((slide) => slide + 1).join(", ")} have changed since they were spoken. Run slides-narrate again.`,
+      `deck "${deck.name}": the spoken text of slides ${stale.map((slide) => slide + 1).join(", ")} (say, pronunciation or chapter) differs from the narration. Run slides-narrate again.`,
     );
   return {
     name: deck.name,

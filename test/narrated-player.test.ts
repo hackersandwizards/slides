@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type NarratedDeckProps, narratedDeck } from "../lib/narrated-deck";
 import { NarratedPlayer } from "../lib/narrated-player";
-import { playTime, deckParts, keyAction, length } from "../lib/narrated-text";
+import { deckParts, keyAction, length } from "../lib/narrated-text";
 import type { Narration, Presentation, Slide } from "../types/slide";
 
 const presentation: Presentation = {
@@ -50,8 +50,17 @@ describe("narratedDeck", () => {
     const changed = { ...presentation, slides: [{ ...first, say: ["New."] }, ...rest] };
     narratedDeck(changed, narration, options);
     expect(warn).toHaveBeenCalledExactlyOnceWith(
-      expect.stringMatching(/slides 1 .*slides-narrate/),
+      expect.stringMatching(/spoken text of slides 1 .*slides-narrate/),
     );
+    warn.mockRestore();
+  });
+
+  it("gives no warning for a slide that only looks different", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const [first, ...rest] = presentation.slides;
+    const retitled = { ...first, title: "Hi" } as Slide;
+    narratedDeck({ ...presentation, slides: [retitled, ...rest] }, narration, options);
+    expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
   });
 
@@ -65,6 +74,7 @@ describe("narratedDeck", () => {
 
 /** The audio element as the player uses it: a clock a test moves, and play as a test decides. */
 class FakeAudio extends EventTarget {
+  paused = true;
   currentTime = 0;
   playbackRate = 1;
   defaultPlaybackRate = 1;
@@ -73,13 +83,19 @@ class FakeAudio extends EventTarget {
   src = "";
   error: object | null = null;
   load = vi.fn(() => (this.error = null));
-  play = vi.fn(() => Promise.resolve(void this.dispatchEvent(new Event("play"))));
-  pause = () => void this.dispatchEvent(new Event("pause"));
+  play = vi.fn(() => {
+    this.paused = false;
+    return Promise.resolve(void this.dispatchEvent(new Event("play")));
+  });
+  pause = () => {
+    this.paused = true;
+    this.dispatchEvent(new Event("pause"));
+  };
   removeAttribute = () => undefined;
 }
 
-let frames: FrameRequestCallback[] = [];
-const paint = () => frames.splice(0).forEach((frame) => frame(0));
+let frames: { id: number; frame: FrameRequestCallback }[] = [];
+const paint = () => frames.splice(0).forEach(({ frame }) => frame(0));
 
 function open(props: NarratedDeckProps = deck) {
   const player = new NarratedPlayer(props);
@@ -96,8 +112,14 @@ function open(props: NarratedDeckProps = deck) {
 describe("NarratedPlayer", () => {
   beforeEach(() => {
     frames = [];
-    vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
-    vi.stubGlobal("cancelAnimationFrame", () => (frames = []));
+    let last = 0;
+    vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => {
+      frames.push({ id: ++last, frame });
+      return last;
+    });
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => {
+      frames = frames.filter((asked) => asked.id !== id);
+    });
     localStorage.clear();
     history.replaceState(null, "", "/narrated");
   });
@@ -209,13 +231,27 @@ describe("NarratedPlayer", () => {
     vi.restoreAllMocks();
   });
 
-  it("links to the second on show, and to the page itself after the end", () => {
+  it("links to the moment on show, and to the page itself after the end", () => {
     history.replaceState(null, "", "/narrated?t=3&x=1");
     const { player } = open();
-    player.seek(7.9);
-    expect(player.link()).toBe(`${location.origin}/narrated?t=7&x=1`.replace("t=7&x=1", "x=1&t=7"));
+    player.seek(7.9004);
+    expect(player.link()).toBe(`${location.origin}/narrated?x=1&t=7.9`);
     player.seek(20);
     expect(player.link()).toBe(`${location.origin}/narrated?x=1`);
+  });
+
+  it("opens a copied link on the slide it was copied on, the last second included", () => {
+    const starts = deck.slides.map((slide, i) => ({ ...slide, start: slide.start + i * 0.323 }));
+    const uneven = { ...deck, slides: starts };
+    const { player } = open(uneven);
+    const slides = [1, 2, 2].map((slide, i) => {
+      player.seek([starts[1].start, starts[2].start, 19.6][i]);
+      expect(player.getState().slide).toBe(slide);
+      history.replaceState(null, "", player.link());
+      return open(uneven).player;
+    });
+    expect(slides.map((opened) => opened.getState().slide)).toEqual([1, 2, 2]);
+    expect(slides[2].time).toBe(19.6);
   });
 
   it("names a refused start", async () => {
@@ -227,14 +263,38 @@ describe("NarratedPlayer", () => {
 
   it("names an audio that failed, still moves, and tries it again from there", async () => {
     const { player, audio } = open();
+    await player.toggle();
     audio.error = {};
     audio.dispatchEvent(new Event("error"));
-    expect(player.getState().problem).toBe("load");
+    paint();
+    // A failed audio still counts as playing until something pauses it.
+    expect(player.getState()).toMatchObject({ problem: "load", playing: false });
     player.seek(13);
     await player.toggle();
     expect(audio.load).toHaveBeenCalledOnce();
     expect(audio.currentTime).toBe(13);
     expect(player.getState()).toMatchObject({ problem: undefined, playing: true, slide: 2 });
+  });
+
+  it("stands where a pause without a frame in between left the audio", async () => {
+    const { player, audio } = open();
+    await player.toggle();
+    audio.currentTime = 9;
+    audio.pause();
+    expect(player.time).toBe(9);
+    expect(player.getState()).toMatchObject({ slide: 1, playing: false });
+  });
+
+  it("asks for one frame at a time, however often it was paused, and none at rest", async () => {
+    const { player, audio } = open();
+    for (let i = 0; i < 3; i++) {
+      await player.toggle();
+      audio.pause();
+    }
+    expect(frames).toHaveLength(0);
+    await player.toggle();
+    paint();
+    expect(frames).toHaveLength(1);
   });
 
   it("takes a pause before the first sound for no fault", async () => {
@@ -246,8 +306,7 @@ describe("NarratedPlayer", () => {
 });
 
 describe("the page's words and keys", () => {
-  it("writes times and lengths", () => {
-    expect([0, 47.9, 60, 3723].map(playTime)).toEqual(["0:00", "0:47", "1:00", "1:02:03"]);
+  it("writes lengths", () => {
     expect([25.4, 89, 240].map(length)).toEqual(["25 s", "89 s", "4 min"]);
   });
 

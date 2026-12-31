@@ -1,7 +1,8 @@
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import type { NarratedPlayer, PlayerState } from "../../lib/narrated-player";
-import { playTime, deckParts, length } from "../../lib/narrated-text";
+import { deckParts, length } from "../../lib/narrated-text";
 import { wholeText } from "../../lib/narration";
+import { formatDuration } from "../../lib/slide-timing";
 
 /** A list beside the slide. While it scrolls by itself it keeps the current entry in view, except
  *  under the reader's pointer or keyboard, or while `held`; stacked under the slide it moves with
@@ -74,7 +75,7 @@ export function PlayerContents({ player, state, open }: Props) {
                       <span className="hw-nav-mark" data-state={seen ? "done" : undefined} />
                       <span lang={deck.lang}>{slide.title}</span>
                       {seen && <span className="hw-sr-only">, seen</span>}
-                      <span className="hw-nav-count">{playTime(slide.start)}</span>
+                      <span className="hw-nav-count">{formatDuration(slide.start * 1000)}</span>
                     </button>
                   </li>
                 );
@@ -87,7 +88,8 @@ export function PlayerContents({ player, state, open }: Props) {
   );
 }
 
-/** Every sentence, each a way to its second, and a search that leaves the lines it hits. */
+/** Every sentence, each a way to its second, and a search that leaves the lines it hits, with
+ *  their times. */
 export function PlayerTranscript({ player, state, open }: Props) {
   const [query, setQuery] = useState("");
   const words = query.trim();
@@ -125,7 +127,8 @@ export function PlayerTranscript({ player, state, open }: Props) {
                 aria-current={index === state.line && !state.ended ? "true" : undefined}
                 onClick={() => player.seek(cue.at)}
               >
-                <span>{parts.map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part))}</span>
+                <span>{parts.map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part))}</span>{" "}
+                {hit && <span className="hw-nav-count">{formatDuration(cue.at * 1000)}</span>}
               </button>
             </li>
           ))}

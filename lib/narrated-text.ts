@@ -1,14 +1,6 @@
 import type { NarratedDeckProps, NarratedDeckSlide } from "./narrated-deck";
 import { narrationChapters } from "./narration";
 
-/** A time on the audio, `0:47` or `1:02:03`. */
-export function playTime(seconds: number): string {
-  const whole = Math.floor(seconds);
-  const [h, m, s] = [Math.floor(whole / 3600), Math.floor(whole / 60) % 60, whole % 60];
-  const two = (n: number) => `${n}`.padStart(2, "0");
-  return h ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
-}
-
 /** How long a chapter runs, `25 s` or `4 min`. */
 export const length = (seconds: number) =>
   seconds < 90 ? `${Math.round(seconds)} s` : `${Math.round(seconds / 60)} min`;

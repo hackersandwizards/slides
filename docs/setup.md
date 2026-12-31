@@ -157,15 +157,16 @@ const deck = narratedDeck(hello, narration, { basePath: "/hello", audio: "/hello
 ```
 
 - `narratedDeck` runs in the frontmatter, so the deck itself never reaches the browser twice. It
-  warns in the dev server's or the build's output when a slide has changed since it was spoken; a
-  reader sees nothing of it. Its `end: { title, text }` words the card after the last slide.
+  warns in the dev server's or the build's output when a slide's spoken text, pronunciation or
+  chapter differs from the narration; a reader sees nothing of it. A changed figure or title with
+  the same speech gives no warning. Its `end: { title, text }` words the card after the last slide.
 - The frame loads the deck's page under `basePath`, so that page has to be served from the same
   origin. It moves there without loading another document.
 - `data-theme="dark"` on the page turns the player to night; the slides keep their own.
 - The player fills the window. Under a header, give its row the rest of the height and set
   `--hw-player-height: 0px`.
-- The audio needs a host that answers byte ranges, or seeking does not work. `?t=47` opens the page
-  at that second.
+- The audio needs a host that answers byte ranges, or seeking does not work. `?t=47.5` opens the
+  page at that second.
 
 ## A slide fully revealed
 

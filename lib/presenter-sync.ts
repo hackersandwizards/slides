@@ -35,12 +35,15 @@ const ZERO: Stamp = { at: 0, from: "" };
 const newer = (x: Stamp, y: Stamp) => x.at > y.at || (x.at === y.at && x.from > y.from);
 
 /** What a window does in the deck, read off its `window.name`, which survives navigation:
- *  the audience window and the speaker window lead; the frames inside the speaker window follow. */
-export type Role = "audience" | "presenter" | "follow" | "preview";
+ *  the audience window and the speaker window lead; the frames inside the speaker window follow.
+ *  The frame of a narrated deck shows its slide alone like them, and never joins the other windows:
+ *  the narration moves it. */
+export type Role = "audience" | "presenter" | "follow" | "preview" | "narrated";
 export const ROLE_NAMES = {
   presenter: "hw-slides-presenter",
   follow: "hw-slides-follow",
   preview: "hw-slides-preview",
+  narrated: "hw-slides-narrated",
 } as const;
 
 /** An arrow press as the keyboard sends it, for a press the engine makes itself. */
@@ -48,9 +51,8 @@ export const arrowEvent = (key: ArrowKey) =>
   new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
 
 export function roleOf(name: string): Role {
-  for (const role of ["presenter", "follow", "preview"] as const)
-    if (name === ROLE_NAMES[role]) return role;
-  return "audience";
+  const roles = Object.keys(ROLE_NAMES) as (keyof typeof ROLE_NAMES)[];
+  return roles.find((role) => ROLE_NAMES[role] === name) ?? "audience";
 }
 
 type SlideState = Omit<DeckState, keyof Stamp>;
@@ -323,7 +325,8 @@ class DeckSync {
   /** Joins the deck's channel and asks the leaders where they are. Returns the leave function;
    *  the channel closes once no slide of the deck is mounted, so a window that left the deck is
    *  never pulled back into it. */
-  connect(name: string, slides: number, navigate: DeckReplay["navigate"]) {
+  connect(name: string, slides: number, navigate: DeckReplay["navigate"]): () => void {
+    if (this.deps.role() === "narrated") return () => undefined;
     this.window.total = slides;
     this.replay.navigate = navigate;
     this.users++;
@@ -369,7 +372,7 @@ class DeckSync {
   /** True for a press this module replayed from another window, which must not navigate. */
   isReplayed = (event: Event) => this.replay.isReplayed(event);
   role = () => this.deps.role();
-  /** True in the frames inside the speaker window, which only follow. */
+  /** True in a frame that shows the slide alone and is moved from outside. */
   follows = () => !leads(this.deps.role());
   getState = () => this.window.local;
   /** True while a speaker window is open on this deck. */
