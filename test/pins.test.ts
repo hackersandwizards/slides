@@ -101,7 +101,7 @@ describe("check:pins", () => {
           name: "@hackersandwizards/slides",
           devDependencies: {
             "@hackersandwizards/admin": pin("admin", "1.0.0"),
-            "@hackersandwizards/brand": pin("brand", "2.34.0"),
+            "@hackersandwizards/brand": pin("brand", "2.35.0"),
           },
         }),
       );
@@ -127,7 +127,7 @@ describe("check:pins", () => {
         },
       });
       expect(run.status).toBe(1);
-      expect(run.stdout + run.stderr).toContain("@hackersandwizards/brand#v2.34.0");
+      expect(run.stdout + run.stderr).toContain("@hackersandwizards/brand#v2.35.0");
     } finally {
       rmSync(dir, { recursive: true });
     }
