@@ -258,7 +258,7 @@ function SlideControlsBar({
       <button
         onClick={press(stepBack)}
         disabled={atStart}
-        className="hw-focus-ring hw-icon-button disabled:cursor-not-allowed disabled:opacity-25"
+        className="hw-focus-ring hw-icon-button"
         data-on="picture"
         aria-label="Previous slide"
       >
@@ -280,7 +280,7 @@ function SlideControlsBar({
       <button
         onClick={press(stepForward)}
         disabled={atEnd}
-        className="hw-focus-ring hw-icon-button disabled:cursor-not-allowed disabled:opacity-25"
+        className="hw-focus-ring hw-icon-button"
         data-on="picture"
         aria-label="Next slide"
       >
