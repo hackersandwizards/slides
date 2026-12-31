@@ -12,7 +12,20 @@ const DRIFT = 0.3;
 /** How long the deck page may take to answer once its frame has loaded, in ms. */
 const ANSWER = 5000;
 
+/** The recordings the browser refused to play since the narration last started. */
+const refused = new WeakSet<HTMLVideoElement>();
+
 type Page = Window & typeof globalThis;
+
+function start(video: HTMLVideoElement) {
+  if (refused.has(video)) return;
+  video.play().catch((error: DOMException) => {
+    // As a phone saving power does: the seeks in `followVideo` then move it along.
+    if (error.name === "NotAllowedError") refused.add(video);
+    // A pause that comes before the picture runs.
+    else if (error.name !== "AbortError") throw error;
+  });
+}
 
 /** Brings a recording inside the slide to `at` seconds, silent, in step with the narration. */
 function followVideo(video: HTMLVideoElement, at: number, { playing, rate }: PlayerState) {
@@ -23,14 +36,10 @@ function followVideo(video: HTMLVideoElement, at: number, { playing, rate }: Pla
   // While it plays, a new seek on every frame would never let one arrive; at rest the last counts.
   const free = !playing || !video.seeking;
   if (free && Math.abs(video.currentTime - to) > DRIFT) video.currentTime = to;
+  if (!playing) refused.delete(video);
   if (!playing || to === video.duration) {
     if (!video.paused) video.pause();
-  } else if (video.paused)
-    video.play().catch((error: DOMException) => {
-      // Paused before the picture runs, or refused, as a phone saving power does: the seeks above
-      // then move it along.
-      if (error.name !== "AbortError" && error.name !== "NotAllowedError") throw error;
-    });
+  } else if (video.paused) start(video);
 }
 
 /** The recording a click in the slide lands on, its own play button included. */

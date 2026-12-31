@@ -390,20 +390,34 @@ it.each(absent)(
   limit(30_000),
 );
 
+/** Refuses every recording, and counts on it how often it was asked to play. */
+const refuseRecordings = (page: Page) =>
+  page.evaluateOnNewDocument(() => {
+    HTMLVideoElement.prototype.play = function () {
+      this.dataset.asked = `${this.dataset.asked ?? ""}x`;
+      return Promise.reject(new DOMException("refused", "NotAllowedError"));
+    };
+  });
+
 it(
   "moves a recording along that the browser refuses to play",
   async () => {
     const errors: unknown[] = [];
     const page = await open("?t=6", async (p) => {
       p.on("pageerror", (error) => errors.push(error));
-      await p.evaluateOnNewDocument(() => {
-        HTMLVideoElement.prototype.play = () =>
-          Promise.reject(new DOMException("refused", "NotAllowedError"));
-      });
+      await refuseRecordings(p);
     });
+    const asked = async () =>
+      (await deck(page)).$eval("video", (video) => String(video.dataset.asked));
     await stands(page, "25 140 0 0");
     await page.click(PLAY);
     await recordingStands(page, { paused: true, rate: 1, from: 2, to: 10 });
+    expect(await asked()).toBe("x");
+    await page.click(PLAY);
+    await page.waitForSelector(".hw-player:not([data-playing])");
+    await page.click(PLAY);
+    await recordingStands(page, { paused: true, rate: 1, from: 3, to: 10 });
+    expect(await asked()).toBe("xx");
     expect(errors.map(String)).toEqual([]);
     await page.done();
   },
