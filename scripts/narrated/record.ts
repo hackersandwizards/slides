@@ -38,7 +38,7 @@ async function recordSlide(
   const staged = await stageSlide(page, url, { slide, format });
   await setNight(page, staged.frame, staged.night);
   await holdAtEntrance(staged, url);
-  const presses = revealTimes(narrated, staged.mark.open + staged.mark.steps).map(frameAt);
+  const presses = revealTimes(narrated, staged.mark.steps).map(frameAt);
   const first = frameAt(start);
   const shots: Shot[] = [];
   let caption = "";

@@ -9,7 +9,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -64,12 +64,36 @@ const narration: Narration = {
   ],
 };
 
-const film = async (from: number, to: number) => {
+/** A browser whose pages take no move before they hydrated, as where hydrating is quick. */
+const hydratedFirst = async (browsers: AsyncDisposableStack) => {
+  const quick = await launch(browsers);
+  const open = quick.newPage.bind(quick);
+  quick.newPage = async () => {
+    const page = await open();
+    await page.evaluateOnNewDocument(() => {
+      const push = history.pushState.bind(history);
+      history.pushState = (...move) => {
+        if (document.documentElement.dataset.at) push(...move);
+      };
+    });
+    return page;
+  };
+  return quick;
+};
+
+interface Filmed {
+  url: string;
+  narration: Narration;
+  open: typeof launch;
+}
+
+const film = async (from: number, to: number, how: Partial<Filmed> = {}) => {
+  const { open = launch, ...recording } = how;
   await using browsers = new AsyncDisposableStack();
   const frames: string[] = [];
   await record(
-    () => launch(browsers),
-    { url, narration, format: "4:5", from, to },
+    () => open(browsers),
+    { url, narration, ...recording, format: "4:5", from, to },
     async (image) => {
       frames.push(Buffer.from(image).toString("base64"));
     },
@@ -88,6 +112,32 @@ it(
     const part = await film(30, 50);
     expect(part).toHaveLength(20);
     expect(part.findIndex((image, i) => image !== whole[30 + i])).toBe(-1);
+  },
+  limit(60_000),
+);
+
+it(
+  "films a slide from its first step where the address opened it with all of them",
+  async () => {
+    await using server = new AsyncDisposableStack();
+    // The catalog holds the narrated deck's first page alone; the deck itself runs at any address.
+    const answer = async (path: string, response: ServerResponse) => {
+      const page = await fetch(site.origin + path.replace(/\/narrated\/39\b/, "/narrated/0/"));
+      response.setHeader("Content-Type", String(page.headers.get("Content-Type")));
+      response.end(await page.bytes());
+    };
+    const deck = createServer((request, response) => void answer(String(request.url), response));
+    deck.listen(0, "127.0.0.1");
+    server.defer(() => void deck.close());
+    await once(deck, "listening");
+    const { port } = deck.address() as AddressInfo;
+    const address = `http://127.0.0.1:${port}/slides/catalog/narrated/39`;
+    const alone = { ...narration, slides: narration.slides.slice(0, 1) };
+    const plain = await film(0, 45, { url: address, narration: alone });
+    const revealed = `${address}?revealed`;
+    const open = await film(0, 45, { url: revealed, narration: alone, open: hydratedFirst });
+    expect(open).toHaveLength(45);
+    expect(open.findIndex((image, i) => image !== plain[i])).toBe(-1);
   },
   limit(60_000),
 );
