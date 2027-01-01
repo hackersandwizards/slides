@@ -1,6 +1,6 @@
 {
   "name": "@hackersandwizards/slides",
-  "version": "3.19.1",
+  "version": "3.20.0",
   "private": true,
   "description": "The hackers&wizards slide engine: slide components, deck types, the slide stylesheet and the PDF renderer, shared by talks, trainer-hub and hycle-private.",
   "license": "SEE LICENSE IN LICENSE",
@@ -241,7 +241,7 @@
       {
         "check": "confidential",
         "path": "catalog/narration/narration.m4a",
-        "reason": "the specimen deck's narration, 52 s of a synthetic voice reading the sentences catalog/narration/narration.json holds, which slides-narrate wrote from the fictional deck"
+        "reason": "the specimen deck's narration, 51 s of a synthetic voice reading the sentences catalog/narration/narration.json holds, which slides-narrate wrote from the fictional deck"
       },
       {
         "check": "confidential",

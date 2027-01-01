@@ -2,6 +2,7 @@ import puppeteer, { type Browser, type HTTPRequest, type Page } from "puppeteer"
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { type Served, serveDist } from "./serve-dist";
 import { limit, newPage } from "./limit";
+import narration from "../../catalog/narration/narration.json";
 
 const STORY = "/slides/stories/Deck/narrated-deck/specimen-deck/";
 const PLAY = '[data-on="picture"]';
@@ -108,7 +109,7 @@ it(
 it(
   "leaves a talk on the same deck and another narrated tab alone, and is left alone",
   async () => {
-    const page = await open("?t=13");
+    const page = await open("?t=12");
     await stands(page, "39 140 0 4");
     const other = await open("?t=1", undefined, page);
     await stands(other, "0 140 0 0");
@@ -136,14 +137,14 @@ it(
   "brings a recording at rest to the last of several quick jumps",
   async () => {
     const page = await open("?t=8");
-    await recordingStands(page, { paused: true, rate: 1, from: 2.37, to: 2.98 });
+    await recordingStands(page, { paused: true, rate: 1, from: 2.71, to: 3.31 });
     await page.focus("[type=range]");
     // In one task, so the second jump comes while the recording still seeks for the first.
     await page.$eval("[type=range]", (range) => {
       for (const key of ["ArrowRight", "ArrowLeft"])
         range.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
     });
-    await recordingStands(page, { paused: true, rate: 1, from: 2.37, to: 2.98 });
+    await recordingStands(page, { paused: true, rate: 1, from: 2.71, to: 3.31 });
     expect(await seconds(page)).toBe(8);
     await page.done();
   },
@@ -155,8 +156,8 @@ it(
   async () => {
     const page = await open("?t=8");
     await stands(page, "25 140 0 0");
-    // The slide starts at 5.29 s, and a recording may drift by 0.3 s.
-    await recordingStands(page, { paused: true, rate: 1, from: 2.37, to: 2.98 });
+    // The slide starts at 4.99 s, and a recording may drift by 0.3 s.
+    await recordingStands(page, { paused: true, rate: 1, from: 2.71, to: 3.31 });
     await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>("[role=menuitemradio]")].at(-1)?.click(),
     );
@@ -448,11 +449,13 @@ it(
   limit(30_000),
 );
 
-/** Serves the story with its fourth slide, the specimen's 47, starting at `start`, not 33.301 s. */
+/** Serves the story with its fourth slide, the specimen's 47, starting at `start`, not where the audio has it. */
 async function moveSlide(page: Page, start: number) {
   const respond = async (request: HTTPRequest) => {
     const story = await (await fetch(request.url())).text();
-    const body = story.replaceAll("33.301", `${start}`);
+    const spoken = `${narration.slides[3].start}`;
+    expect(story).toContain(spoken);
+    const body = story.replaceAll(spoken, `${start}`);
     await request.respond({ contentType: "text/html", body });
   };
   await page.setRequestInterception(true);

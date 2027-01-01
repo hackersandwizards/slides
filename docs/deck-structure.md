@@ -48,15 +48,16 @@ on a concept slide of paragraphs, the slide reads better without one.
 
 ## A narrated deck
 
-A deck that speaks sets `say` on each slide the voice explains: one sentence per entry, each also
-its caption and its line in the transcript, so write it as it reads on screen, without markdown.
+A deck that speaks sets `say` on each slide the voice explains. An entry is spoken in
+one go, so short sentences that belong together sound more natural in one. Each entry is also a line
+in the transcript and its words are the captions, so write it as it reads on screen, without markdown.
 `notes` stays the speaker's own text. A slide without `say` is left out of the narrated deck, its
 audio and its video. `chapter` on a slide names the chapter that opens there; on a slide without
 `say`, such as a divider, it opens at the next slide that has one. No slide, printed page or
 PowerPoint file draws either field.
 
-The reveal steps of a slide follow its sentences: with fewer steps than sentences the first sentence
-introduces the slide and each step comes with a later one, so four cards want five sentences; with
+The reveal steps of a slide follow its entries: with fewer steps than entries the first one
+introduces the slide and each step comes with a later one, so four cards want five entries; with
 as many or more they spread evenly over the time the slide is spoken (`revealTimes` in
 `@hackersandwizards/slides/lib/narration`).
 
