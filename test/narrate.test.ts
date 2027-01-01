@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { rejection } from "@hackersandwizards/scaffolding/rejection";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { DASHSCOPE, dashScopeWav } from "../scripts/narrated/dashscope";
 import { TEMPO, download, trimmedClip } from "../scripts/narrated/speech";
 import { layTimeline } from "../scripts/narrated/timeline";
 import type { Narration } from "../types/slide";
@@ -28,6 +29,7 @@ afterAll(() => rmSync(dir, { recursive: true }));
 const tools = join(dir, "bin");
 const cache = join(dir, "node_modules/.cache/slides-narrate");
 mkdirSync(tools);
+mkdirSync(join(cache, "clips"), { recursive: true });
 const runtimes = [
   "6c01ed5f6a6a6add-audio-v0.9.9-bin-ubuntu-x64-vulkan-portable",
   "bf02f66333e74a22-audio-v0.9.9-bin-macos-arm64-metal",
@@ -69,6 +71,16 @@ if (requests.some(({ text }) => text === "Hang.")) {
 for (const { id, text } of requests) {
   const bytes = 4800 * text.length;
   const file = Buffer.alloc(44 + bytes, text === "Silent." ? 0 : 4);
+  file.write("RIFF", 0, "latin1");
+  file.writeUInt32LE(file.length - 8, 4);
+  file.write("WAVEfmt ", 8, "latin1");
+  file.writeUInt32LE(16, 16);
+  file.writeUInt16LE(1, 20);
+  file.writeUInt16LE(1, 22);
+  file.writeUInt32LE(24000, 24);
+  file.writeUInt32LE(48000, 28);
+  file.writeUInt16LE(2, 32);
+  file.writeUInt16LE(16, 34);
   file.write("data", 36, "latin1");
   file.writeUInt32LE(bytes, 40);
   if (text !== "Missing.") await Bun.write(after("--out-dir") + "/" + id + ".wav", file);
@@ -232,11 +244,12 @@ describe("cloud narration", () => {
   let status = 200;
   let failsFor: string | undefined;
   let audioUrl: string | undefined;
+  let audioBody = audio;
   let redirected = false;
   const server = createServer((req, res) => {
     if (req.url === "/audio.wav") {
       if (redirected) return res.writeHead(302, { Location: "/silence.wav" }).end();
-      return res.end(req.headers.authorization ? undefined : audio);
+      return res.end(req.headers.authorization ? undefined : audioBody);
     }
     if (req.url === "/silence.wav") {
       return res.end(wav(Array<number>(4_800).fill(0), 48_000));
@@ -280,6 +293,7 @@ describe("cloud narration", () => {
     status = 200;
     failsFor = undefined;
     audioUrl = undefined;
+    audioBody = audio;
     redirected = false;
   });
 
@@ -299,8 +313,9 @@ describe("cloud narration", () => {
     });
 
   it("sends the configured voice and speaks repeated text only once, even across runs", async () => {
-    const deck = { slides: [say("A cloud sentence.", "A cloud sentence.")] };
-    expect((await cloud(deck)).stdout).toContain("2 sentences (1 spoken now)");
+    const deck = { lang: "de", slides: [say("A cloud sentence.", "A cloud sentence.")] };
+    const first = await cloud(deck);
+    expect(first.stdout).toContain("2 sentences (1 spoken now)");
     expect(requests).toEqual([
       {
         method: "POST",
@@ -315,8 +330,9 @@ describe("cloud narration", () => {
             format: "wav",
             sample_rate: 48_000,
             rate: 1.12,
+            language_hints: ["de"],
             instruction:
-              "Speak like a calm, sharp, experienced CTO talking peer-to-peer to engineers at a conference. Natural unhurried rhythm with brief clear pauses between ideas, grounded and direct, no hype or theatrical drama.",
+              "Calm, sharp CTO talking peer-to-peer to engineers at a tech talk. Natural pauses, direct, no hype.",
           },
         },
       },
@@ -324,6 +340,14 @@ describe("cloud narration", () => {
     requests.length = 0;
     expect((await cloud(deck)).stdout).toContain("2 sentences (0 spoken now)");
     expect(requests).toEqual([]);
+  });
+
+  it("reports that uncached text is sent to DashScope", async () => {
+    const deck = { slides: [say("Upload notice.")] };
+    expect((await cloud(deck)).stderr).toContain(
+      "Speaking with DashScope (qwen-audio-4-tts); sending 1 sentence to Alibaba Cloud",
+    );
+    expect((await cloud(deck)).stderr).not.toContain("with DashScope");
   });
 
   it("writes the cloud voice and encodes at 48 kHz without changing tempo", async () => {
@@ -360,6 +384,50 @@ describe("cloud narration", () => {
     ]);
   });
 
+  it.each([
+    {
+      name: "missing format",
+      change: (file: Buffer) => file.write("JUNK", 12, "latin1"),
+      message: "fmt ",
+    },
+    { name: "24 kHz", change: (file: Buffer) => file.writeUInt32LE(24_000, 24), message: "48 kHz" },
+    { name: "stereo", change: (file: Buffer) => file.writeUInt16LE(2, 22), message: "mono" },
+    { name: "non-PCM", change: (file: Buffer) => file.writeUInt16LE(3, 20), message: "PCM" },
+    { name: "8 bit", change: (file: Buffer) => file.writeUInt16LE(8, 34), message: "16-bit" },
+    {
+      name: "odd data size",
+      change: (file: Buffer) => file.writeUInt32LE(9_599, 40),
+      message: "whole samples",
+    },
+  ])("rejects an invalid WAV ($name) without caching it", async ({ name, change, message }) => {
+    audioBody = Buffer.from(audio);
+    change(audioBody);
+    const clips = join(cache, "clips");
+    const before = readdirSync(clips).sort();
+    const failed = await cloud({ slides: [say(`Invalid audio: ${name}.`)] });
+    expect(failed.status).toBe(1);
+    expect(failed.stderr).toContain(message);
+    expect(readdirSync(clips).sort()).toEqual(before);
+  });
+
+  it.each([
+    { name: "empty body", body: Buffer.alloc(0), message: "RIFF/WAVE" },
+    {
+      name: "non-WAV body",
+      body: Buffer.concat([Buffer.alloc(36, 65), audio.subarray(36)]),
+      message: "RIFF/WAVE",
+    },
+    { name: "empty WAV", body: wav([], 48_000), message: "no PCM samples" },
+  ])("rejects an HTTP 200 $name without caching it", async ({ name, body, message }) => {
+    audioBody = body;
+    const clips = join(cache, "clips");
+    const before = readdirSync(clips).sort();
+    const failed = await cloud({ slides: [say(`Invalid audio: ${name}.`)] });
+    expect(failed.status).toBe(1);
+    expect(failed.stderr).toContain(message);
+    expect(readdirSync(clips).sort()).toEqual(before);
+  });
+
   it("keeps completed clips when a later request hits quota", async () => {
     const deck = { slides: [say("Saved first.", "Retry later.")] };
     failsFor = "Retry later.";
@@ -393,8 +461,9 @@ describe("cloud narration", () => {
     expect(failed.stderr).toContain("HTTP 302");
   });
 
-  it("rejects a non-loopback HTTP base URL", async () => {
-    const failed = await cloud({ slides: [say("Invalid base.")] }, [], "http://example.test");
+  it.each(["http://example.test", "/api/v1"])("rejects an invalid base URL (%s)", async (base) => {
+    const url = new URL(base, baseUrl());
+    const failed = await cloud({ slides: [say("Invalid base.")] }, [], url.href);
     expect(failed.status).toBe(1);
     expect(failed.stderr).toContain("DASHSCOPE_BASE_URL");
     expect(requests).toEqual([]);
@@ -452,6 +521,23 @@ describe("a clip", () => {
     expect(clip.length).toBe(9_600);
     expect(clip.readInt16LE(2_878)).toBe(20);
     expect(clip.readInt16LE(2_880)).toBe(1000);
+  });
+
+  it("skips a padded LIST chunk containing the text 'data'", () => {
+    const file = wav(Array<number>(480).fill(1000), 48_000);
+    const list = Buffer.alloc(14);
+    list.write("LIST", 0, "latin1");
+    list.writeUInt32LE(5, 4);
+    list.write("data", 8, "latin1");
+    const withList = Buffer.concat([file.subarray(0, 36), list, file.subarray(36)]);
+    withList.writeUInt32LE(withList.length - 8, 4);
+    expect(trimmedClip(withList, 48_000)).toEqual(file.subarray(44));
+  });
+
+  it.each([0x7fffff9b, 0xffffffff])("reads streaming data size %i through EOF", (size) => {
+    const file = wav(Array<number>(480).fill(1000), 48_000);
+    file.writeUInt32LE(size, 40);
+    expect(trimmedClip(file, 48_000)).toEqual(file.subarray(44));
   });
 
   it("keeps a soft consonant before and after the voice", () => {
@@ -519,6 +605,78 @@ describe("a slides-narrate that does not finish", () => {
     expect(() => process.kill(Number(written("hanging")), 0)).toThrow("ESRCH");
     expect(readdirSync(cache).filter((name) => name.startsWith("run-"))).toEqual([]);
     expect(files()).toEqual(good);
+  });
+});
+
+describe("DashScope transport", () => {
+  const base = new URL("https://tts.example.test");
+  const sentence = { text: "Hello.", language: "en" };
+  const synth = (url: string) => Response.json({ output: { audio: { url } } });
+  const brokenBody = () =>
+    new Response(
+      new ReadableStream({
+        start(stream) {
+          stream.error(new Error("ECONNRESET"));
+        },
+      }),
+    );
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("fits the provider's 100-character instruction limit", () => {
+    expect(DASHSCOPE.input.instruction.length).toBeLessThanOrEqual(100);
+  });
+
+  it("upgrades a signed Alibaba audio URL to HTTPS without rewriting its query", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(synth("http://audio.aliyuncs.com/clip.wav?signature=a%2Bb%3D"))
+      .mockResolvedValueOnce(new Response("audio"));
+    vi.stubGlobal("fetch", fetch);
+    await dashScopeWav(base, "mock-key", sentence);
+    expect(String(fetch.mock.calls[1][0])).toBe(
+      "https://audio.aliyuncs.com/clip.wav?signature=a%2Bb%3D",
+    );
+  });
+
+  it("rejects plaintext audio on the matching non-loopback host", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(synth("http://tts.example.test/clip.wav"))
+      .mockResolvedValueOnce(new Response("audio"));
+    vi.stubGlobal("fetch", fetch);
+    expect(await rejection(dashScopeWav(base, "mock-key", sentence))).toContain(
+      "untrusted audio URL",
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { part: "synthesis JSON", responses: [] },
+    { part: "audio WAV", responses: [synth("https://tts.example.test/clip.wav")] },
+  ])("gives a --local hint on a broken $part stream", async ({ responses }) => {
+    const fetch = vi.fn();
+    for (const response of responses) fetch.mockResolvedValueOnce(response);
+    fetch.mockResolvedValueOnce(brokenBody());
+    vi.stubGlobal("fetch", fetch);
+    expect(await rejection(dashScopeWav(base, "mock-key", sentence))).toContain(
+      "rerun with --local",
+    );
+  });
+
+  it("sets a fresh 60-second timeout for synthesis and download", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(synth("https://tts.example.test/clip.wav"))
+      .mockResolvedValueOnce(new Response("audio"));
+    vi.stubGlobal("fetch", fetch);
+    await dashScopeWav(base, "mock-key", sentence);
+    expect(timeout.mock.calls).toEqual([[60_000], [60_000]]);
+    expect(fetch.mock.calls[0][1]?.signal).toBe(timeout.mock.results[0].value);
+    expect(fetch.mock.calls[1][1]?.signal).toBe(timeout.mock.results[1].value);
   });
 });
 

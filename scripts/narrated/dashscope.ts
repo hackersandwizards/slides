@@ -9,7 +9,7 @@ export const DASHSCOPE = {
     sample_rate: CLOUD_SAMPLE_RATE,
     rate: 1.12,
     instruction:
-      "Speak like a calm, sharp, experienced CTO talking peer-to-peer to engineers at a conference. Natural unhurried rhythm with brief clear pauses between ideas, grounded and direct, no hype or theatrical drama.",
+      "Calm, sharp CTO talking peer-to-peer to engineers at a tech talk. Natural pauses, direct, no hype.",
   },
 } as const;
 
@@ -20,9 +20,9 @@ export function dashScopeBase(): URL {
   const base = URL.parse(
     process.env.DASHSCOPE_BASE_URL?.trim() || "https://dashscope-intl.aliyuncs.com",
   );
-  if (!base || !isDashScopeTransport(base) || hasUrlCredentials(base) || base.search || base.hash)
+  if (!base || !isDashScopeTransport(base) || base.href !== `${base.origin}/`)
     throw new Error(
-      "DASHSCOPE_BASE_URL must be an HTTPS URL or HTTP on localhost or 127.0.0.1, without credentials, a query or a fragment.",
+      "DASHSCOPE_BASE_URL must be an HTTPS origin (scheme, host and optional port, no path), or HTTP on localhost or 127.0.0.1.",
     );
   return base;
 }
@@ -44,11 +44,11 @@ interface SpeechResponse {
   output?: { audio?: { url?: unknown } };
 }
 
-async function dashScopeFetch(url: URL, purpose: string, init?: RequestInit): Promise<Response> {
+async function dashScopeConnection<T>(purpose: string, run: () => Promise<T>): Promise<T> {
   try {
-    return await fetch(url, { ...init, redirect: "manual" });
+    return await run();
   } catch {
-    throw new Error(`Could not reach DashScope to ${purpose}. ${HINT}`);
+    throw new Error(`Could not ${purpose} with DashScope. ${HINT}`);
   }
 }
 
@@ -61,38 +61,73 @@ async function readDashScopeJson(response: Response): Promise<SpeechResponse | u
   }
 }
 
-async function dashScopeError(response: Response): Promise<Error> {
-  const body = await readDashScopeJson(response);
+function dashScopeError(status: number, body: SpeechResponse | undefined): Error {
   const details = [body?.code, body?.message].filter((value) => typeof value === "string" && value);
   return new Error(
-    `DashScope HTTP ${response.status}${details.length ? `: ${details.join(": ")}` : ""}. ${HINT}`,
+    `DashScope HTTP ${status}${details.length ? `: ${details.join(": ")}` : ""}. ${HINT}`,
   );
 }
 
 function dashScopeAudioUrl(body: SpeechResponse | undefined, base: URL): URL {
   const address = body?.output?.audio?.url;
   const audio = typeof address === "string" ? URL.parse(address) : null;
-  if (
-    !audio ||
-    !["http:", "https:"].includes(audio.protocol) ||
-    hasUrlCredentials(audio) ||
-    (!audio.hostname.endsWith(".aliyuncs.com") && audio.host !== base.host)
-  )
-    throw new Error(`DashScope returned a missing or untrusted audio URL. ${HINT}`);
-  return audio;
+  if (audio && trustedDashScopeAudio(audio, base)) return audio;
+  throw new Error(`DashScope returned a missing or untrusted audio URL. ${HINT}`);
 }
 
-export async function dashScopeWav(base: URL, key: string, text: string): Promise<Buffer> {
-  const endpoint = new URL(base);
-  endpoint.pathname = base.pathname.replace(/\/$/, "") + ENDPOINT;
-  const response = await dashScopeFetch(endpoint, "synthesize speech", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: DASHSCOPE.model, input: { text, ...DASHSCOPE.input } }),
+function trustedDashScopeAudio(audio: URL, base: URL): boolean {
+  if (hasUrlCredentials(audio)) return false;
+  if (audio.hostname.endsWith(".aliyuncs.com")) {
+    if (audio.protocol === "http:") audio.protocol = "https:";
+    return audio.protocol === "https:";
+  }
+  return (
+    audio.host === base.host &&
+    (audio.protocol === "https:" || (base.protocol === "http:" && isDashScopeTransport(audio)))
+  );
+}
+
+async function dashScopeRequest<T>(
+  url: URL,
+  {
+    purpose,
+    init,
+    read,
+  }: { purpose: string; init?: RequestInit; read: (response: Response) => Promise<T> },
+): Promise<T> {
+  const result = await dashScopeConnection(purpose, async () => {
+    const response = await fetch(url, {
+      ...init,
+      redirect: "manual",
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (!response.ok)
+      return { error: dashScopeError(response.status, await readDashScopeJson(response)) };
+    return { body: await read(response) };
   });
-  if (!response.ok) throw await dashScopeError(response);
-  const audio = dashScopeAudioUrl(await readDashScopeJson(response), base);
-  const wav = await dashScopeFetch(audio, "download the WAV");
-  if (!wav.ok) throw await dashScopeError(wav);
-  return Buffer.from(await wav.arrayBuffer());
+  if (result.error) throw result.error;
+  return result.body;
+}
+
+export async function dashScopeWav(
+  base: URL,
+  key: string,
+  { text, language }: { text: string; language: string },
+): Promise<Buffer> {
+  const body = await dashScopeRequest(new URL(ENDPOINT, base), {
+    purpose: "synthesize speech",
+    init: {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: DASHSCOPE.model,
+        input: { text, ...DASHSCOPE.input, language_hints: [language] },
+      }),
+    },
+    read: readDashScopeJson,
+  });
+  return dashScopeRequest(dashScopeAudioUrl(body, base), {
+    purpose: "download the WAV",
+    read: async (response) => Buffer.from(await response.arrayBuffer()),
+  });
 }

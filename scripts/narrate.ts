@@ -29,6 +29,7 @@ function encodeAudio(
   }: { duration: number; out: string; sampleRate: number; tempo: number; bitrate: string },
 ) {
   const input = ["-f", "s16le", "-ar", String(sampleRate), "-ac", "1", "-i", "-"];
+  // The local voice speaks at about -20 LUFS; normalize to -16 LUFS, with peaks below -1.5 dB.
   const filter = `${tempo === 1 ? "" : `atempo=${tempo},`}loudnorm=I=-16:TP=-1.5:LRA=11`;
   const sound = ["-af", filter, "-ar", String(sampleRate)];
   // Bit-exact, so the same sentences give the same file and a commit shows only a real change.
@@ -55,12 +56,10 @@ async function narrate(args: string[], owned: Owned): Promise<string> {
     throw new Error(
       `The deck "${deck.name}" holds nothing to speak. Give its slides say: ["One sentence per entry."].`,
     );
-  const { clips, spoken, voice, sampleRate, tempo, bitrate } = await speak(
-    owned,
-    sentences,
-    deckLang(deck),
-    { local },
-  );
+  const { clips, spoken, voice, sampleRate, tempo, bitrate } = await speak(owned, sentences, {
+    language: deckLang(deck),
+    local,
+  });
   const { slides, duration, pcm } = layTimeline(script, clips, { sampleRate, tempo });
   const narration: Narration = { audio: AUDIO, duration, voice, slides };
   // The file that names the audio last, so it never stands beside an older one.

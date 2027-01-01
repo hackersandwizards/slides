@@ -52,13 +52,19 @@ Set `DASHSCOPE_API_KEY` to send uncached sentences to Alibaba Cloud Model Studio
 International). The `qwen-audio-4-tts` model returns lossless 48 kHz WAV clips in the
 `xunanchuan_v4` voice, spoken at a native rate of 1.12 with a peer-to-peer conference delivery.
 The command saves each clip as it finishes, so a rerun after an error reuses the completed clips.
+`DASHSCOPE_BASE_URL` defaults to `https://dashscope-intl.aliyuncs.com`. If you override it, give
+only the scheme, host and optional port, without `/api/v1` or any other path. Plain HTTP is
+accepted only on `localhost` or `127.0.0.1`.
 
 For private decks or offline use, pass `--local` to keep the spoken text on your machine. The
 command also uses local Qwen3-TTS 1.7B when `DASHSCOPE_API_KEY` is unset. The local model speaks
 English or German in the voice of `scripts/narrated/voice.wav` and plays at 1.15× its original speed.
 It runs on Linux (x64 with glibc 2.38 or later, with Vulkan GPU acceleration) and on Apple silicon.
-The first local run needs a connection to fetch the model (2.7 GB) and audio.cpp (up to 100 MB).
-Both downloads are checked against their pinned checksums.
+On a Radeon RX 9070 XT, synthesis took about a quarter of the audio's running time; CPU-only
+synthesis is far slower. The first local run needs a connection to fetch the model (2.7 GB) and
+audio.cpp (up to 100 MB). Both downloads are checked against their pinned checksums. To change
+the local voice, replace `scripts/narrated/voice.wav` and update `VOICE.text` in
+`scripts/narrated/speech.ts` to match what the new recording says.
 
 Both modes need `ffmpeg`. The clips and local model files stay in
 `node_modules/.cache/slides-narrate/` under the Git root. If a word or name comes out wrong, give

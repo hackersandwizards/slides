@@ -141,14 +141,67 @@ function levels(pcm: Buffer, bytes: number): number[] {
   });
 }
 
+function cutShortWav(): Error {
+  return new Error("The voice's file is cut short. Run the command again.");
+}
+
+function wavPcm(wav: Buffer, start: number, size: number): Buffer {
+  // DashScope uses a placeholder size when it streams a WAV and the final length is unknown.
+  const end = size >= 0x7fffff00 ? wav.length : start + size;
+  if (end > wav.length) throw cutShortWav();
+  return wav.subarray(start, end);
+}
+
+function waveChunks(wav: Buffer): { format?: Buffer; pcm: Buffer } {
+  if (
+    wav.length < 12 ||
+    wav.toString("latin1", 0, 4) !== "RIFF" ||
+    wav.toString("latin1", 8, 12) !== "WAVE"
+  )
+    throw new Error("The voice returned audio without a RIFF/WAVE header. Run the command again.");
+  let format: Buffer | undefined;
+  for (let at = 12; at + 8 <= wav.length;) {
+    const name = wav.toString("latin1", at, at + 4);
+    const size = wav.readUInt32LE(at + 4);
+    const start = at + 8;
+    if (name === "data") return { format, pcm: wavPcm(wav, start, size) };
+    const end = start + size;
+    at = end + (size % 2);
+    if (at > wav.length) throw cutShortWav();
+    if (name === "fmt ") format = wav.subarray(start, end);
+  }
+  throw new Error("The voice's WAV has no data chunk. Run the command again.");
+}
+
+function checkCloudPcm({ format, pcm }: ReturnType<typeof waveChunks>): void {
+  if (!format || format.length < 16)
+    throw new Error(
+      "The DashScope WAV has no complete fmt chunk. Rerun with --local or try again.",
+    );
+  if (
+    format.readUInt16LE(0) !== 1 ||
+    format.readUInt16LE(2) !== 1 ||
+    format.readUInt32LE(4) !== CLOUD_SAMPLE_RATE ||
+    format.readUInt16LE(14) !== 16
+  )
+    throw new Error(
+      "The DashScope WAV must be 48 kHz mono 16-bit PCM. Rerun with --local or try again.",
+    );
+  if (!pcm.length)
+    throw new Error("The DashScope WAV has no PCM samples. Rerun with --local or try again.");
+  if (pcm.length % 2)
+    throw new Error(
+      "The DashScope WAV does not contain whole samples. Rerun with --local or try again.",
+    );
+}
+
 /** The samples of a WAV file from its first word to its last, without the breath the model often
  *  takes first and the silence it leaves on both sides: the timeline sets the pauses. */
 export function trimmedClip(wav: Buffer, sampleRate = SAMPLE_RATE): Buffer {
+  const wave = waveChunks(wav);
+  if (sampleRate === CLOUD_SAMPLE_RATE) checkCloudPcm(wave);
+  const { pcm } = wave;
   const windowBytes = (sampleRate / 100) * 2;
-  const start = wav.indexOf("data", 12, "latin1") + 8;
-  const length = wav.readUInt32LE(start - 4);
-  const pcm = wav.subarray(start, start + length);
-  if (pcm.length < length) throw new Error("The voice's file is cut short. Run the command again.");
   const heard = levels(pcm, windowBytes);
   const loud = heard.findIndex((window) => window > VOICE_LEVEL);
   if (loud < 0) return Buffer.alloc(0);
@@ -201,11 +254,19 @@ async function synthesize(
   });
 }
 
-async function keepCloudClips(owned: Owned, key: string, missing: { text: string; out: string }[]) {
+async function keepCloudClips(
+  owned: Owned,
+  missing: { text: string; out: string }[],
+  { key, language }: { key: string; language: string },
+) {
   try {
     const base = dashScopeBase();
+    if (missing.length)
+      console.error(
+        `Speaking with DashScope (${DASHSCOPE.model}); sending ${missing.length} ${missing.length === 1 ? "sentence" : "sentences"} to Alibaba Cloud`,
+      );
     for (const { text, out } of missing) {
-      const wav = await dashScopeWav(base, key, text);
+      const wav = await dashScopeWav(base, key, { text, language });
       const clip = trimmedClip(wav, CLOUD_SAMPLE_RATE);
       if (!clip.length) throw silentSentence(text);
       await publish(owned, [out], async ([part]) => writeFileSync(part, clip));
@@ -221,12 +282,9 @@ async function keepCloudClips(owned: Owned, key: string, missing: { text: string
 
 /** Each sentence as a PCM clip, spoken only where the cache holds none for this text. */
 export async function speak(
-  ...[owned, sentences, language, options]: [
-    owned: Owned,
-    sentences: string[],
-    language: string,
-    options?: { local?: boolean },
-  ]
+  owned: Owned,
+  sentences: string[],
+  { language, local = false }: { language: string; local?: boolean },
 ): Promise<{
   clips: Buffer[];
   spoken: number;
@@ -235,18 +293,18 @@ export async function speak(
   bitrate: string;
   voice: string;
 }> {
-  const key = options?.local ? undefined : process.env.DASHSCOPE_API_KEY?.trim();
+  const key = local ? undefined : process.env.DASHSCOPE_API_KEY?.trim();
   const dir = cacheDir();
   const voice = key
     ? DASHSCOPE
     : [RELEASE, MODEL.sha256, sha256(readFileSync(VOICE.recording)), VOICE.text, SEED];
   const wanted = sentences.map((text) => {
-    const key = sha256(JSON.stringify([voice, language, text]));
-    return { text, out: join(dir, "clips", `${key}.pcm`) };
+    const digest = sha256(JSON.stringify([voice, language, text]));
+    return { text, out: join(dir, "clips", `${digest}.pcm`) };
   });
   const absent = wanted.filter(({ out }) => !existsSync(out));
   const missing = [...new Map(absent.map((clip) => [clip.out, clip])).values()];
-  if (key) await keepCloudClips(owned, key, missing);
+  if (key) await keepCloudClips(owned, missing, { key, language });
   else if (missing.length) {
     const texts = missing.map(({ text }) => text);
     const spoken = await synthesize(owned, texts, { dir, language });
