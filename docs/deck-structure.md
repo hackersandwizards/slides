@@ -13,6 +13,8 @@ as `"3 / 9"`. A break, lunch, a live demo or the thanks is not a chapter. A time
 whose items carry a `when` ("09:00"), and so are a pitch's next steps (a due date as `when`, the
 owner as `text`, the decision needed as `footer`). A deck whose agenda is a map that returns before
 each part (`phased-pills`) keeps that instead.
+Decks under an hour skip the opening agenda and speaker-bio slide and open on the listener's
+question or case.
 
 One or two short statements under a headline are a `statement` slide, never a content slide of
 bullets, which leaves the slide empty around them, and `slides-density` fails on such a slide. Three
@@ -68,3 +70,5 @@ words only: `{ MCP: "M C P", "CLAUDE.md": "Claude M D" }`.
 (`types/slide`); `staleSlides(deck, narration)` in `lib/narration` names the slides whose `say`,
 `chapter` or pronunciations have changed since. [slides-video](commands.md#slides-video) films the
 deck from that file, and [its page](setup.md#a-narrated-decks-page) plays it live.
+After `slides-narrate`, run `transcribe` on `narration.m4a` and compare the transcript with `say`
+to catch mispronounced names or acronyms and add them to `pronunciations`.
