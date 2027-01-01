@@ -201,7 +201,7 @@ function Stage({ player, state, actions }: PartProps) {
           <iframe
             ref={frame}
             name={FRAME_NAME}
-            src={`${basePath}/${slides[0].slide}`}
+            src={`${basePath}/${slides[0].slide}/`}
             title={`Slide ${state.slide + 1}: ${slides[state.slide].title}`}
           />
         </div>

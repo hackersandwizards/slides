@@ -274,6 +274,13 @@ describe("NarratedPlayer", () => {
     expect(open().player.time).toBe(13);
   });
 
+  it("leaves nothing in the browser of a page that does not remember", () => {
+    const { player } = open({ ...deck, basePath: "/quiet", remember: false });
+    player.toggleCaptions();
+    dispatchEvent(new Event("pagehide"));
+    expect(localStorage.getItem("hw-narrated:/quiet")).toBeNull();
+  });
+
   it.each(["?t=x", "?t=-4", "?t=999", ""])(
     "starts at 0 with %j and an unreadable store",
     (query) => {

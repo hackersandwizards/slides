@@ -36,7 +36,9 @@ interface Props {
  *  start over; the speaker window sits outside that key and stays. */
 export function DeckView({ presentation, index: initial, basePath, documentTitle }: Props) {
   const path = usePathname(`${basePath}/${initial}`);
-  const match = path.startsWith(`${basePath}/`) ? path.slice(basePath.length + 1) : "";
+  const match = path.startsWith(`${basePath}/`)
+    ? path.slice(basePath.length + 1).replace(/\/$/, "")
+    : "";
   const index =
     /^\d+$/.test(match) && Number(match) < presentation.slides.length ? Number(match) : initial;
   const slide = presentation.slides[index];

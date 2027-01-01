@@ -34,8 +34,8 @@ interface Saved {
 }
 
 /** What an earlier visit left; anything else under the key counts as nothing. */
-function readSaved(key: string): Saved {
-  const saved = parseStoredJson(readStored("local", key)) as Partial<Saved> | null;
+function readSaved(key: string | undefined): Saved {
+  const saved = parseStoredJson(key ? readStored("local", key) : null) as Partial<Saved> | null;
   return {
     t: Number(saved?.t) || 0,
     seen: Array.isArray(saved?.seen) ? saved.seen : [],
@@ -92,7 +92,7 @@ export class NarratedPlayer {
 
   /** Takes the audio, at the second the address names, else where the reader left off. */
   connect(audio: HTMLAudioElement): () => void {
-    const { t, ...choices } = readSaved(this.key);
+    const { t, ...choices } = readSaved(this.deck.remember ? this.key : undefined);
     const { duration } = this.deck;
     const linked = Number(new URLSearchParams(location.search).get("t") ?? NaN);
     // A reader who had reached the end starts anew; an address means the second it names.
@@ -140,6 +140,7 @@ export class NarratedPlayer {
   }
 
   private save() {
+    if (!this.deck.remember) return;
     const { seen, captions, rate } = this.state;
     writeStored("local", this.key, JSON.stringify({ t: this.time, seen, captions, rate }));
   }

@@ -21,6 +21,8 @@ export interface NarratedDeckProps {
   slides: NarratedDeckSlide[];
   /** What the card says once the deck has ended. */
   end: { title: string; text: string };
+  /** Whether the reader's browser keeps the place, the slides heard, the captions and the speed. */
+  remember: boolean;
 }
 
 /** What the contents call a slide: its title, its headline or its statement. */
@@ -43,7 +45,8 @@ function pictures(value: unknown): string[] {
 export function narratedDeck(
   deck: Presentation,
   narration: Narration,
-  options: Pick<NarratedDeckProps, "basePath" | "audio"> & Partial<Pick<NarratedDeckProps, "end">>,
+  options: Pick<NarratedDeckProps, "basePath" | "audio"> &
+    Partial<Pick<NarratedDeckProps, "end" | "remember">>,
 ): NarratedDeckProps {
   const stale = staleSlides(deck, narration);
   if (stale.length)
@@ -54,6 +57,7 @@ export function narratedDeck(
     name: deck.name,
     lang: deckLang(deck),
     duration: narration.duration,
+    remember: true,
     end: { title: "That was the deck", text: "Watch it again, or send someone the link." },
     ...options,
     slides: narration.slides.map((spoken) => {

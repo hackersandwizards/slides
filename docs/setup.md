@@ -160,6 +160,8 @@ const deck = narratedDeck(hello, narration, { basePath: "/hello", audio: "/hello
   warns in the dev server's or the build's output when a slide's spoken text, pronunciation or
   chapter differs from the narration; a reader sees nothing of it. A changed figure or title with
   the same speech gives no warning. Its `end: { title, text }` words the card after the last slide.
+- The browser keeps the reader's place, the slides heard, captions and speed in `localStorage` under
+  `hw-narrated:<basePath>`. A site whose privacy notice does not name that passes `remember: false`.
 - The frame loads the deck's page under `basePath`, so that page has to be served from the same
   origin. It moves there without loading another document. Where the frame shows no deck 5 s after
   it loaded, the player says so, plays on and offers to load it again.
