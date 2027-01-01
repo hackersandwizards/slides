@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { rejection } from "@hackersandwizards/scaffolding/rejection";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { download, trimmedClip } from "../scripts/narrated/speech";
-import { layTimeline } from "../scripts/narrated/timeline";
+import { TEMPO, layTimeline } from "../scripts/narrated/timeline";
 import type { Narration } from "../types/slide";
 
 const dir = mkdtempSync(join(tmpdir(), "slides-narrate-"));
@@ -90,8 +90,8 @@ const narrate = (deck: object) => {
 const written = (file: string) => readFileSync(join(dir, file), "utf8");
 const say = (...sentences: string[]) => ({ type: "statement", lines: [], say: sentences });
 
-it("reads every time off the clips, with a pause after each sentence and a longer one per slide", () => {
-  const clip = (seconds: number) => Buffer.alloc(seconds * 48_000);
+it("reads every time off the clips at the tempo they are played, a longer pause per slide and the longest before a chapter", () => {
+  const clip = (played: number) => Buffer.alloc(Math.round(played * TEMPO * 24_000) * 2);
   const { slides, duration, pcm } = layTimeline(
     [
       { slide: 1, cues: [{ text: "a" }, { text: "b", spoken: "bee" }] },
@@ -103,7 +103,7 @@ it("reads every time off the clips, with a pause after each sentence and a longe
     {
       slide: 1,
       start: 0,
-      end: 4.65,
+      end: 4.95,
       cues: [
         { at: 0, dur: 1.5, text: "a" },
         { at: 1.85, dur: 2, text: "b", spoken: "bee" },
@@ -112,13 +112,13 @@ it("reads every time off the clips, with a pause after each sentence and a longe
     {
       slide: 4,
       chapter: "Next",
-      start: 4.65,
-      end: 5.7,
-      cues: [{ at: 4.65, dur: 0.25, text: "c" }],
+      start: 4.95,
+      end: 6,
+      cues: [{ at: 4.95, dur: 0.25, text: "c" }],
     },
   ]);
-  expect(duration).toBe(5.7);
-  expect(pcm.length).toBe(5.7 * 48_000);
+  expect(duration).toBe(6);
+  expect(pcm.length).toBe(Math.round(6 * TEMPO * 24_000) * 2);
 });
 
 describe("slides-narrate", () => {

@@ -52,7 +52,8 @@ One synthetic voice speaks English and German, whichever the deck's `lang` names
 speaks as `scripts/narrated/voice.wav` sounds, a recording the same model's VoiceDesign made from a
 description. To change the voice, replace the file and the words it says in
 `scripts/narrated/speech.ts`. Where a word or a name comes out wrong, give it another reading in the
-deck's `pronunciations`.
+deck's `pronunciations`. The voice is played 1.15 times as fast as it speaks, about 185 words a minute, with
+a longer pause before a chapter: tempo and pauses stand in `scripts/narrated/timeline.ts`.
 
 The command runs on Linux (x64 with glibc 2.38 or later, on the graphics card through Vulkan) and on a Mac with Apple silicon.
 Speaking takes about a quarter of the time the audio runs, measured on a Radeon RX 9070 XT; without a

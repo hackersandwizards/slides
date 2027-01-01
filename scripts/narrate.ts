@@ -11,7 +11,7 @@ import type { Narration } from "../types/slide";
 import { type Owned, publish, runCommand } from "./narrated/command";
 import { readDeck } from "./narrated/input";
 import { SAMPLE_RATE, speak } from "./narrated/speech";
-import { layTimeline } from "./narrated/timeline";
+import { TEMPO, layTimeline } from "./narrated/timeline";
 import { startFfmpeg } from "./narrated/tool";
 
 /** What the narration calls the voice `narrated/voice.wav` holds. */
@@ -25,11 +25,16 @@ const USAGE = [
 function encodeAudio(owned: Owned, { duration, out }: { duration: number; out: string }) {
   const input = ["-f", "s16le", "-ar", String(SAMPLE_RATE), "-ac", "1", "-i", "-"];
   // The voice speaks at about -20 LUFS: set to -16, the loudness of a podcast, peaks held under -1.5 dB.
-  const loud = ["-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", String(SAMPLE_RATE)];
+  const sound = [
+    "-af",
+    `atempo=${TEMPO},loudnorm=I=-16:TP=-1.5:LRA=11`,
+    "-ar",
+    String(SAMPLE_RATE),
+  ];
   // Bit-exact, so the same sentences give the same file and a commit shows only a real change.
   const audio = ["-c:a", "aac", "-b:a", "64k", "-bitexact", "-movflags", "+faststart"];
   // loudnorm runs on for some hundredths of a second past its input.
-  return startFfmpeg(owned, [...input, ...loud, ...audio, "-t", String(duration), out]);
+  return startFfmpeg(owned, [...input, ...sound, ...audio, "-t", String(duration), out]);
 }
 
 async function narrate(args: string[], owned: Owned): Promise<string> {

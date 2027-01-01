@@ -87,7 +87,7 @@ const deck = async (page: Page) => {
 it(
   "shows a slide at its step after a jump either way, and plays from there",
   async () => {
-    const page = await open("?t=26");
+    const page = await open("?t=23");
     await stands(page, "39 140 3 1");
     // The hints are for whoever holds the deck's own keys.
     expect(await (await deck(page)).$eval("body", (body) => body.innerText)).not.toContain(
@@ -95,7 +95,7 @@ it(
     );
     await page.keyboard.press("j");
     await stands(page, "39 140 1 3");
-    expect(await seconds(page)).toBe(16);
+    expect(await seconds(page)).toBe(13);
     await page.click(PLAY);
     await stands(page, "39 140 2 2");
     await page.click(PLAY);
@@ -120,13 +120,13 @@ it(
     const before = await at(talk);
     await page.bringToFront();
     await page.keyboard.press("l");
-    await stands(page, "39 140 2 2");
+    await stands(page, "39 140 3 1");
     // What a tab would pass on or take over travels at once; half a second is ample.
     await new Promise((done) => setTimeout(done, 500));
     expect([await at(talk), await frameAt(other), await frameAt(page)]).toEqual([
       before,
       "0 140 0 0",
-      "39 140 2 2",
+      "39 140 3 1",
     ]);
     await page.done();
   },
@@ -137,14 +137,14 @@ it(
   "brings a recording at rest to the last of several quick jumps",
   async () => {
     const page = await open("?t=8");
-    await recordingStands(page, { paused: true, rate: 1, from: 2.71, to: 3.31 });
+    await recordingStands(page, { paused: true, rate: 1, from: 3.26, to: 3.86 });
     await page.focus("[type=range]");
     // In one task, so the second jump comes while the recording still seeks for the first.
     await page.$eval("[type=range]", (range) => {
       for (const key of ["ArrowRight", "ArrowLeft"])
         range.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
     });
-    await recordingStands(page, { paused: true, rate: 1, from: 2.71, to: 3.31 });
+    await recordingStands(page, { paused: true, rate: 1, from: 3.26, to: 3.86 });
     expect(await seconds(page)).toBe(8);
     await page.done();
   },
@@ -156,8 +156,8 @@ it(
   async () => {
     const page = await open("?t=8");
     await stands(page, "25 140 0 0");
-    // The slide starts at 4.99 s, and a recording may drift by 0.3 s.
-    await recordingStands(page, { paused: true, rate: 1, from: 2.71, to: 3.31 });
+    // The slide starts at 4.44 s, and a recording may drift by 0.3 s.
+    await recordingStands(page, { paused: true, rate: 1, from: 3.26, to: 3.86 });
     await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>("[role=menuitemradio]")].at(-1)?.click(),
     );
@@ -176,7 +176,7 @@ it(
 it(
   "takes the keys on the slide as on the page, and none from the search",
   async () => {
-    const page = await open("?t=26");
+    const page = await open("?t=23");
     await stands(page, "39 140 3 1");
     await (await deck(page)).focus("body");
     await page.evaluate(() => document.querySelector("iframe")?.focus());
@@ -189,7 +189,7 @@ it(
         ?.click(),
     );
     await page.type("[type=search]", "plan j");
-    expect(await seconds(page)).toBe(30);
+    expect(await seconds(page)).toBe(27);
     await page.keyboard.press("Backspace");
     await page.keyboard.press("Backspace");
     expect(await page.$$eval("mark", (marks) => marks.map((m) => m.textContent))).toEqual([
@@ -201,7 +201,7 @@ it(
       page.$$eval("[aria-label=Transcript] li .hw-nav-count", (all) =>
         all.map((time) => time.textContent),
       );
-    expect(await times()).toEqual(["0:17", "0:30", "0:35"]);
+    expect(await times()).toEqual(["0:15", "0:27", "0:31"]);
     await page.$eval("input[type=search]", (field) => field.select());
     await page.keyboard.press("Backspace");
     expect(await times()).toEqual([]);
@@ -233,7 +233,7 @@ const toastIsClear = (page: Page) =>
 it(
   "plays and pauses on a tap in a phone held sideways, on no control it hides",
   async () => {
-    const page = await open("?t=14", (p) =>
+    const page = await open("?t=12", (p) =>
       p.setViewport({ width: 844, height: 390, isMobile: true, hasTouch: true }),
     );
     await stands(page, "39 140 0 4");
@@ -270,7 +270,7 @@ it(
 it(
   "keeps a toast clear in a low window, whose controls come and go, and in full screen and out",
   async () => {
-    const page = await open("?t=14", failing[1].prepare);
+    const page = await open("?t=12", failing[1].prepare);
     await stands(page, "39 140 0 4");
     await page.click(PLAY);
     await page.waitForSelector(".hw-toast[data-tone=error]");
@@ -365,7 +365,7 @@ it.each(absent)(
   "plays on when a $answer stands for the slides, says so, and loads them on request",
   async ({ respond }) => {
     const errors: unknown[] = [];
-    const page = await open("?t=14", async (p) => {
+    const page = await open("?t=12", async (p) => {
       p.on("pageerror", (error) => errors.push(error));
       await withoutSlides(p, respond);
     });
@@ -428,7 +428,7 @@ it(
 it(
   "keeps a toast clear of the controls while a low window scrolls, in full screen too",
   async () => {
-    const page = await open("?t=14", failing[1].prepare);
+    const page = await open("?t=12", failing[1].prepare);
     await stands(page, "39 140 0 4");
     await page.setViewport({ width: 844, height: 390 });
     await page.click(PLAY);
@@ -449,11 +449,12 @@ it(
   limit(30_000),
 );
 
-/** Serves the story with its fourth slide, the specimen's 47, starting at `start`, not where the audio has it. */
+/** Serves the story with its second slide starting at `start`, not where the audio has it: in the same
+ *  second, or the time the page shows differs from its data and React builds the page again. */
 async function moveSlide(page: Page, start: number) {
   const respond = async (request: HTTPRequest) => {
     const story = await (await fetch(request.url())).text();
-    const spoken = `${narration.slides[3].start}`;
+    const spoken = `${narration.slides[1].start}`;
     expect(story).toContain(spoken);
     const body = story.replaceAll(spoken, `${start}`);
     await request.respond({ contentType: "text/html", body });
@@ -462,11 +463,12 @@ async function moveSlide(page: Page, start: number) {
   page.on("request", (r) => void (r.url().includes(STORY) ? respond(r) : r.continue()));
 }
 
-it.each([33.3, 33.303])(
+// Chrome cuts both off a microsecond short.
+it.each([4.004, 4.055])(
   "goes to the slide that starts at %d s by key, list and address, and stays there",
   async (start) => {
-    const page = await open("?t=14", (p) => moveSlide(p, start));
-    await stands(page, "39 140 0 4");
+    const page = await open("", (p) => moveSlide(p, start));
+    await stands(page, "0 140 0 0");
     /** Where the page stands once the audio has told of the seek, which it does within 250 ms. */
     const settled = async () => {
       await new Promise((done) => setTimeout(done, 600));
@@ -476,7 +478,7 @@ it.each([33.3, 33.303])(
     await page.keyboard.press("ArrowRight");
     places.push(await settled());
     await page.keyboard.press("ArrowLeft");
-    await page.$$eval("nav[aria-label=Contents] button", (entries) => entries[3].click());
+    await page.$$eval("nav[aria-label=Contents] button", (entries) => entries[1].click());
     places.push(await settled());
     await page.click(PLAY);
     await page.keyboard.press("ArrowLeft");
@@ -484,7 +486,7 @@ it.each([33.3, 33.303])(
     places.push(await settled());
     await page.goto(`${served.origin}${STORY}?t=${start}`, { waitUntil: "load" });
     places.push(await settled());
-    expect(places).toEqual(Array(4).fill("Slide 4"));
+    expect(places).toEqual(Array(4).fill("Slide 2"));
     await page.done();
   },
   limit(30_000),
