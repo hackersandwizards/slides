@@ -56,6 +56,13 @@ audio and its video. `chapter` on a slide names the chapter that opens there; on
 `say`, such as a divider, it opens at the next slide that has one. No slide, printed page or
 PowerPoint file draws either field.
 
+Write the first minute for a listener who can leave at any second: a greeting of one short line, a
+question from their own work, one concrete case, then who is speaking and what they will know at the
+end. Leave out the agenda and the speaker's biography. Lead into each chapter with a spoken line, and
+end on the answer to the opening question and one thing to do. Measured blind on one talk by an audio
+model playing three kinds of listener, twice each: this form came first in 11 of 12 runs, and a bold
+claim as the first sentence came last in all 6 it was in.
+
 The reveal steps of a slide follow its entries: with fewer steps than entries the first one
 introduces the slide and each step comes with a later one, so four cards want five entries; with
 as many or more they spread evenly over the time the slide is spoken (`revealTimes` in
