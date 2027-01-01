@@ -36,7 +36,7 @@ by its `slug`, where the consumer sets one, else its `name`, and by its place in
 
 ## slides-narrate
 
-The command `slides-narrate <deck.json|-> <out folder>` speaks a deck's `say`
+The command `slides-narrate <deck.json|-> <out folder> [--local]` speaks a deck's `say`
 ([deck structure](deck-structure.md#a-narrated-deck)) and writes three files into the folder:
 `narration.m4a`, `narration.vtt` with the captions, and `narration.json`, the `Narration` of
 `types/slide` that a narrated page and [slides-video](#slides-video) read. The deck is the
@@ -48,18 +48,21 @@ gives the same files.
 bun scripts/slides-json.ts <slug> | bun run slides-narrate - public/<slug>
 ```
 
-One synthetic voice speaks English and German, whichever the deck's `lang` names. Qwen3-TTS 1.7B
-speaks as `scripts/narrated/voice.wav` sounds, a recording the same model's VoiceDesign made from a
-description. To change the voice, replace the file and the words it says in
-`scripts/narrated/speech.ts`. Where a word or a name comes out wrong, give it another reading in the
-deck's `pronunciations`. The voice is played 1.15 times as fast as it speaks, about 185 words a minute, with
-a longer pause before a chapter: tempo and pauses stand in `scripts/narrated/timeline.ts`.
+Set `DASHSCOPE_API_KEY` to send uncached sentences to Alibaba Cloud Model Studio (DashScope
+International). The `qwen-audio-4-tts` model returns lossless 48 kHz WAV clips in the
+`xunanchuan_v4` voice, spoken at a native rate of 1.12 with a peer-to-peer conference delivery.
+The command saves each clip as it finishes, so a rerun after an error reuses the completed clips.
 
-The command runs on Linux (x64 with glibc 2.38 or later, on the graphics card through Vulkan) and on a Mac with Apple silicon.
-Speaking takes about a quarter of the time the audio runs, measured on a Radeon RX 9070 XT; without a
-graphics card the processor speaks, far slower. Install `ffmpeg`. The first run fetches the model
-(2.7 GB) and audio.cpp, which runs it (up to 100 MB), both by checksum. They, the clips and everything else
-a run writes on the way stay in `node_modules/.cache/slides-narrate/` under the Git root.
+For private decks or offline use, pass `--local` to keep the spoken text on your machine. The
+command also uses local Qwen3-TTS 1.7B when `DASHSCOPE_API_KEY` is unset. The local model speaks
+English or German in the voice of `scripts/narrated/voice.wav` and plays at 1.15× its original speed.
+It runs on Linux (x64 with glibc 2.38 or later, with Vulkan GPU acceleration) and on Apple silicon.
+The first local run needs a connection to fetch the model (2.7 GB) and audio.cpp (up to 100 MB).
+Both downloads are checked against their pinned checksums.
+
+Both modes need `ffmpeg`. The clips and local model files stay in
+`node_modules/.cache/slides-narrate/` under the Git root. If a word or name comes out wrong, give
+it another reading in the deck's `pronunciations`.
 
 Licences, as we read them: the model's weights and audio.cpp are under Apache 2.0. This package
 contains neither.

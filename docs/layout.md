@@ -78,8 +78,8 @@ What each folder and module of the engine holds. The import layers and the publi
   `scripts/render-pptx-preview.sh` runs `slides-render-pptx` through offline LibreOffice Impress
   on Linux or PowerPoint on macOS (ask before opening it), and `render-pptx-sheet.py` assembles
   the PNG contact sheets.
-- `scripts/narrate.ts` is `slides-narrate`: `narrated/speech.ts` keeps the model and the clips and runs
-  audio.cpp, which speaks with Qwen3-TTS in the voice of `narrated/voice.wav`, `narrated/timeline.ts` lays the
+- `scripts/narrate.ts` is `slides-narrate`: `narrated/speech.ts` caches the clips and chooses between
+  `narrated/dashscope.ts` and local Qwen3-TTS through audio.cpp. `narrated/timeline.ts` lays the
   clips and reads the times off them. `slides-narrate` and `slides-video` share `narrated/command.ts`,
   which ends whatever a run started and names its files once they are whole, `narrated/tool.ts`, which
   runs them and `ffmpeg`, and `narrated/input.ts`, which checks the deck and the `Narration`.

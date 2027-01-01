@@ -1,26 +1,21 @@
 import type { ScriptSlide } from "../../lib/narration";
 import type { Narration, NarrationCue } from "../../types/slide";
-import { SAMPLE_RATE } from "./speech";
+import { SAMPLE_RATE, TEMPO } from "./speech";
 
-/** How much faster the audio runs than the voice speaks, the pauses aside. In blind listening 1.15
- *  came before 1, 1.1, 1.2 and 1.25. */
-export const TEMPO = 1.15;
 /** The pause after a sentence, after a slide's last one and before a new chapter, in seconds. */
 const SENTENCE_PAUSE = 0.35;
 const SLIDE_PAUSE = 0.8;
 const CHAPTER_PAUSE = 1.1;
 const BYTES = 2;
 
-const seconds = (bytes: number) => Math.round((bytes / BYTES / SAMPLE_RATE / TEMPO) * 1000) / 1000;
-const silence = (pause: number) => Buffer.alloc(Math.round(pause * TEMPO * SAMPLE_RATE) * BYTES);
-
-/** Lays the clips, one per sentence of the script in order, one after the other with their pauses.
- *  Every time is read off the bytes laid, so the captions stay with the voice over any length, and
- *  holds once `pcm` runs at `TEMPO`. */
+/** Reads caption times off the bytes laid, at the tempo at which the audio will play. */
 export function layTimeline(
   script: ScriptSlide[],
   clips: Buffer[],
+  { sampleRate = SAMPLE_RATE, tempo = TEMPO }: { sampleRate?: number; tempo?: number } = {},
 ): { slides: Narration["slides"]; duration: number; pcm: Buffer } {
+  const seconds = (bytes: number) => Math.round((bytes / BYTES / sampleRate / tempo) * 1000) / 1000;
+  const silence = (pause: number) => Buffer.alloc(Math.round(pause * tempo * sampleRate) * BYTES);
   const laid: Buffer[] = [];
   let length = 0;
   const lay = (part: Buffer) => {

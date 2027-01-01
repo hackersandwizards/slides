@@ -12,10 +12,21 @@ import {
 import { basename, join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { type Owned, publish } from "./command";
+import { CLOUD_SAMPLE_RATE, DASHSCOPE, dashScopeBase, dashScopeWav } from "./dashscope";
 import { startTool } from "./tool";
 
-/** The clips' samples a second: the model's own rate, 16-bit mono. */
+/** The local model's samples a second, 16-bit mono. */
 export const SAMPLE_RATE = 24_000;
+/** How much faster local audio plays. In blind listening 1.15 came before 1, 1.1, 1.2 and 1.25. */
+export const TEMPO = 1.15;
+
+const LOCAL_AUDIO = { sampleRate: SAMPLE_RATE, tempo: TEMPO, bitrate: "64k", voice: "narrator" };
+const CLOUD_AUDIO = {
+  sampleRate: CLOUD_SAMPLE_RATE,
+  tempo: 1,
+  bitrate: "128k",
+  voice: DASHSCOPE.input.voice,
+};
 
 interface Download {
   url: string;
@@ -108,8 +119,6 @@ async function runtime(owned: Owned, dir: string, temporary: string): Promise<st
   return folder;
 }
 
-/** A clip is read over 10 ms at a time, its level as a share of full scale. */
-const WINDOW = SAMPLE_RATE / 100;
 const level = (decibels: number) => 10 ** (decibels / 20);
 /** No breath is as loud as VOICE. A breath before a sentence falls under PAUSE ahead of the first
  *  word, whose soft first consonant stays above it. After a sentence a soft last consonant falls
@@ -123,8 +132,7 @@ const CONSONANT = 20;
 const MARGIN = 3;
 
 /** The level of each window of 16-bit samples. */
-function levels(pcm: Buffer): number[] {
-  const bytes = WINDOW * 2;
+function levels(pcm: Buffer, bytes: number): number[] {
   return Array.from({ length: Math.ceil(pcm.length / bytes) }, (_, i) => {
     const part = pcm.subarray(i * bytes, (i + 1) * bytes);
     let sum = 0;
@@ -135,19 +143,26 @@ function levels(pcm: Buffer): number[] {
 
 /** The samples of a WAV file from its first word to its last, without the breath the model often
  *  takes first and the silence it leaves on both sides: the timeline sets the pauses. */
-export function trimmedClip(wav: Buffer): Buffer {
+export function trimmedClip(wav: Buffer, sampleRate = SAMPLE_RATE): Buffer {
+  const windowBytes = (sampleRate / 100) * 2;
   const start = wav.indexOf("data", 12, "latin1") + 8;
   const length = wav.readUInt32LE(start - 4);
   const pcm = wav.subarray(start, start + length);
   if (pcm.length < length) throw new Error("The voice's file is cut short. Run the command again.");
-  const heard = levels(pcm);
+  const heard = levels(pcm, windowBytes);
   const loud = heard.findIndex((window) => window > VOICE_LEVEL);
   if (loud < 0) return Buffer.alloc(0);
   const earliest = Math.max(0, loud - CONSONANT);
   const pause = heard.slice(earliest, loud).findLastIndex((window) => window < PAUSE_LEVEL);
   const first = Math.max(0, earliest + pause + 1 - MARGIN);
   const last = heard.findLastIndex((window) => window > SILENCE_LEVEL);
-  return pcm.subarray(first * WINDOW * 2, (last + 1 + MARGIN) * WINDOW * 2);
+  return pcm.subarray(first * windowBytes, (last + 1 + MARGIN) * windowBytes);
+}
+
+function silentSentence(text: string): Error {
+  return new Error(
+    `The voice said nothing for "${text}". Reword the sentence or give a word of it another reading in the deck's pronunciations.`,
+  );
 }
 
 /** Speaks the sentences in one go, the model loaded once, and gives their clips in that order. */
@@ -182,27 +197,57 @@ async function synthesize(
     const file = join(temporary, `${i}.wav`);
     const clip = existsSync(file) ? trimmedClip(readFileSync(file)) : undefined;
     if (clip?.length) return clip;
-    throw new Error(
-      `The voice said nothing for "${text}". Reword the sentence or give a word of it another reading in the deck's pronunciations.`,
-    );
+    throw silentSentence(text);
   });
+}
+
+async function keepCloudClips(owned: Owned, key: string, missing: { text: string; out: string }[]) {
+  try {
+    const base = dashScopeBase();
+    for (const { text, out } of missing) {
+      const wav = await dashScopeWav(base, key, text);
+      const clip = trimmedClip(wav, CLOUD_SAMPLE_RATE);
+      if (!clip.length) throw silentSentence(text);
+      await publish(owned, [out], async ([part]) => writeFileSync(part, clip));
+    }
+  } catch (error) {
+    if (error instanceof Error) {
+      error.message = error.message.replaceAll(key, "[redacted]");
+      error.stack = error.stack?.replaceAll(key, "[redacted]");
+    }
+    throw error;
+  }
 }
 
 /** Each sentence as a PCM clip, spoken only where the cache holds none for this text. */
 export async function speak(
-  owned: Owned,
-  sentences: string[],
-  language: string,
-): Promise<{ clips: Buffer[]; spoken: number }> {
+  ...[owned, sentences, language, options]: [
+    owned: Owned,
+    sentences: string[],
+    language: string,
+    options?: { local?: boolean },
+  ]
+): Promise<{
+  clips: Buffer[];
+  spoken: number;
+  sampleRate: number;
+  tempo: number;
+  bitrate: string;
+  voice: string;
+}> {
+  const key = options?.local ? undefined : process.env.DASHSCOPE_API_KEY?.trim();
   const dir = cacheDir();
-  const voice = [RELEASE, MODEL.sha256, sha256(readFileSync(VOICE.recording)), VOICE.text, SEED];
+  const voice = key
+    ? DASHSCOPE
+    : [RELEASE, MODEL.sha256, sha256(readFileSync(VOICE.recording)), VOICE.text, SEED];
   const wanted = sentences.map((text) => {
     const key = sha256(JSON.stringify([voice, language, text]));
     return { text, out: join(dir, "clips", `${key}.pcm`) };
   });
   const absent = wanted.filter(({ out }) => !existsSync(out));
   const missing = [...new Map(absent.map((clip) => [clip.out, clip])).values()];
-  if (missing.length) {
+  if (key) await keepCloudClips(owned, key, missing);
+  else if (missing.length) {
     const texts = missing.map(({ text }) => text);
     const spoken = await synthesize(owned, texts, { dir, language });
     const outs = missing.map(({ out }) => out);
@@ -210,5 +255,9 @@ export async function speak(
       parts.forEach((part, i) => writeFileSync(part, spoken[i])),
     );
   }
-  return { clips: wanted.map(({ out }) => readFileSync(out)), spoken: missing.length };
+  return {
+    clips: wanted.map(({ out }) => readFileSync(out)),
+    spoken: missing.length,
+    ...(key ? CLOUD_AUDIO : LOCAL_AUDIO),
+  };
 }
