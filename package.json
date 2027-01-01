@@ -152,7 +152,7 @@
     "@astrojs/react": "7.1.13",
     "@hackersandwizards/admin": "git+https://github.com/hackersandwizards/admin.git#v1.44.1",
     "@hackersandwizards/brand": "git+https://github.com/hackersandwizards/brand.git#v2.35.0",
-    "@hackersandwizards/scaffolding": "git+https://github.com/hackersandwizards/scaffolding.git#v5.62.3",
+    "@hackersandwizards/scaffolding": "git+https://github.com/hackersandwizards/scaffolding.git#v5.62.4",
     "@tailwindcss/node": "4.3.5",
     "@tailwindcss/oxide": "4.3.5",
     "@tailwindcss/vite": "4.3.5",
