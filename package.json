@@ -172,7 +172,7 @@
     "jsdom": "31.3.0",
     "jszip": "3.10.2",
     "lucide-react": "1.98.0",
-    "motion": "15.0.4",
+    "motion": "15.1.0",
     "pptxgenjs": "4.0.1",
     "prettier": "3.10.3",
     "prettier-plugin-tailwindcss": "0.8.1",
